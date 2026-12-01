@@ -68,6 +68,8 @@ public:
     [[nodiscard]] bool responder_active(const RequestId& id, std::uint64_t generation) const;
     void respond_result(const RequestId& id, std::uint64_t generation, EncodeFn encode);
     void respond_error(const RequestId& id, std::uint64_t generation, RpcError error);
+    /// Tira a requisição da tabela sem escrever (`Responder::dismiss`).
+    void dismiss_request(const RequestId& id, std::uint64_t generation);
     [[nodiscard]] bool cancel_requested(const RequestId& id, std::uint64_t generation) const;
     void set_on_cancel(const RequestId& id, std::uint64_t generation, core::Callback<void()> fn);
 

@@ -7,6 +7,11 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 
 ## [Unreleased]
 
+### Added
+
+- `acp::rpc::Responder::dismiss()` conclui uma requisição recebida sem enviar resposta, para
+  protocolos que proíbem responder depois de um cancelamento, como o MCP (ADR-0018).
+
 ## [0.1.0] - 2026-12-01
 
 ### Added
