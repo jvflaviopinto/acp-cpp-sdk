@@ -22,15 +22,15 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 
 ## M2 Peer
 
-- [ ] **T2.1** `RequestId`, envelopes e codec de envelope _(depende de T1.3)_. Pronto quando: AT-4.
-- [ ] **T2.2** `Peer`: tabela de pendentes, `call`, `notify` e conclusão única diferida _(depende de T2.1, T1.6)_. Pronto quando: AT-5.
-- [ ] **T2.3** `Peer`: despacho de entrada, `Responder` e respostas automáticas _(depende de T2.2)_. Pronto quando: AT-7; tabela da seção 6.3 coberta.
-- [ ] **T2.4** Ciclo de vida: `close`, destruição em callback, ordem de despacho e `SerialChecker` _(depende de T2.3)_. Pronto quando: AT-6 e AT-8 sob ASan.
-- [ ] **T2.5** `$/cancel_request` nos dois sentidos e `CallHandle` _(depende de T2.3)_. Pronto quando: REQ-RPC-8 e 9.
-- [ ] **T2.6** Limites e `StrayLinePolicy` _(depende de T2.3)_. Pronto quando: AT-9.
-- [ ] **T2.7** `Tracer` e API não tipada de extensão _(depende de T2.3)_. Pronto quando: REQ-RPC-10 e 11.
-- [ ] **T2.8** `StdioTransport` e `run_blocking` _(depende de T2.4)_. Pronto quando: Processo de eco responde por pipe em teste de integração.
-- [ ] **T2.9** Alvo de fuzz do codec de envelope _(depende de T2.1)_. Pronto quando: 60 s sem falha.
+- [x] **T2.1** `RequestId`, envelopes e codec de envelope _(depende de T1.3)_. Pronto quando: AT-4.
+- [x] **T2.2** `Peer`: tabela de pendentes, `call`, `notify` e conclusão única diferida _(depende de T2.1, T1.6)_. Pronto quando: AT-5.
+- [x] **T2.3** `Peer`: despacho de entrada, `Responder` e respostas automáticas _(depende de T2.2)_. Pronto quando: AT-7; tabela da seção 6.3 coberta.
+- [x] **T2.4** Ciclo de vida: `close`, destruição em callback, ordem de despacho e `SerialChecker` _(depende de T2.3)_. Pronto quando: AT-6 e AT-8 sob ASan.
+- [x] **T2.5** `$/cancel_request` nos dois sentidos e `CallHandle` _(depende de T2.3)_. Pronto quando: REQ-RPC-8 e 9.
+- [x] **T2.6** Limites e `StrayLinePolicy` _(depende de T2.3)_. Pronto quando: AT-9.
+- [x] **T2.7** `Tracer` e API não tipada de extensão _(depende de T2.3)_. Pronto quando: REQ-RPC-10 e 11.
+- [x] **T2.8** `StdioTransport` e `run_blocking` _(depende de T2.4)_. Pronto quando: Processo de eco responde por pipe em teste de integração.
+- [x] **T2.9** Alvo de fuzz do codec de envelope _(depende de T2.1)_. Pronto quando: 60 s sem falha.
 
 ## M3 Schema
 

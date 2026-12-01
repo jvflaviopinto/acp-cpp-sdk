@@ -13,3 +13,4 @@ function(acp_add_fuzz_target name)
 endfunction()
 
 acp_add_fuzz_target(fuzz_line_framer SOURCES line_framer_fuzz.cpp LIBRARIES acp::rpc)
+acp_add_fuzz_target(fuzz_envelope SOURCES envelope_fuzz.cpp LIBRARIES acp::rpc acp_json_impl)

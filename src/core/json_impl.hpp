@@ -39,3 +39,13 @@ struct RawJsonAccess {
 };
 
 } // namespace acp::core::detail
+
+namespace acp::rpc {
+
+/// Definição privada do valor opaco dos codecs (`acp/rpc/codec.hpp`).
+class JsonValue {
+public:
+    core::detail::Json json;
+};
+
+} // namespace acp::rpc

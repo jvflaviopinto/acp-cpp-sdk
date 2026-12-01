@@ -25,8 +25,12 @@ add_library(acp_rpc STATIC
     src/core/raw_json.cpp
     src/core/result.cpp
     src/core/version.cpp
+    src/rpc/codec.cpp
+    src/rpc/envelope.cpp
+    src/rpc/peer.cpp
     src/transport/line_framer.cpp
     src/transport/memory_transport.cpp
+    src/transport/stdio_transport.cpp
 )
 add_library(acp::rpc ALIAS acp_rpc)
 target_include_directories(acp_rpc PUBLIC

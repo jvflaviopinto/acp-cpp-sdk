@@ -22,7 +22,7 @@ find_package(nlohmann_json 3.11 CONFIG REQUIRED)
 # Utilitários de teste: executor manual e scripted_peer (seção 10).
 add_library(acp_test_support STATIC support/scripted_peer.cpp)
 target_include_directories(acp_test_support PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}")
-target_link_libraries(acp_test_support PUBLIC acp::rpc PRIVATE nlohmann_json::nlohmann_json)
+target_link_libraries(acp_test_support PUBLIC acp::rpc nlohmann_json::nlohmann_json)
 acp_set_warnings(acp_test_support)
 acp_set_sanitizers(acp_test_support)
 
@@ -53,3 +53,25 @@ acp_add_unit_test(transport
         unit/transport/scripted_peer_test.cpp
     LIBRARIES acp::rpc acp_test_support
 )
+
+acp_add_unit_test(rpc
+    SOURCES
+        unit/rpc/envelope_test.cpp
+        unit/rpc/peer_call_test.cpp
+        unit/rpc/peer_cancel_test.cpp
+        unit/rpc/peer_dispatch_test.cpp
+        unit/rpc/peer_lifecycle_test.cpp
+        unit/rpc/peer_limits_test.cpp
+        unit/rpc/peer_trace_test.cpp
+    LIBRARIES acp::rpc acp_test_support acp_json_impl
+)
+
+# T2.8: processo de eco por pipe.
+add_executable(acp_stdio_echo integration/stdio_echo_main.cpp)
+target_link_libraries(acp_stdio_echo PRIVATE acp::rpc)
+acp_set_warnings(acp_stdio_echo)
+acp_set_sanitizers(acp_stdio_echo)
+add_test(NAME integration/stdio_echo
+    COMMAND ${CMAKE_COMMAND} -DECHO=$<TARGET_FILE:acp_stdio_echo>
+            -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
+            -P ${CMAKE_CURRENT_SOURCE_DIR}/integration/stdio_echo.cmake)
