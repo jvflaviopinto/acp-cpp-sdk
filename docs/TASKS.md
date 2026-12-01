@@ -34,15 +34,15 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 
 ## M3 Schema
 
-- [ ] **T3.1** Copiar `schema/v1`, escrever `lock.json` e o verificador de hash _(depende de T0.4)_. Pronto quando: REQ-SCH-1.
-- [ ] **T3.2** Gerador: modelo intermediário, com referências resolvidas e `allOf` achatado _(depende de T3.1)_. Pronto quando: Os 203 tipos classificados, nenhum sem regra.
-- [ ] **T3.3** Emissão de structs, enums, `StrongId` e opcionais _(depende de T3.2)_. Pronto quando: Headers gerados compilam.
-- [ ] **T3.4** Emissão de uniões discriminadas, `Unknown` e `ExtensibleEnum` _(depende de T3.3)_. Pronto quando: As 19 variantes de `SessionUpdate` presentes.
-- [ ] **T3.5** Codecs gerados e anotações `x-deserialize-*` _(depende de T3.4, T1.3)_. Pronto quando: REQ-SCH-4 a 6.
-- [ ] **T3.6** `methods.hpp` a partir de `meta.json` e `x-method` _(depende de T3.3)_. Pronto quando: 25 descritores, com direção e tipo corretos.
-- [ ] **T3.7** Testes de round-trip gerados e fixtures escritas à mão _(depende de T3.5)_. Pronto quando: AT-10.
-- [ ] **T3.8** Job `generate.py --check` _(depende de T3.5)_. Pronto quando: REQ-SCH-9.
-- [ ] **T3.9** Alvo de fuzz do decoder de schema _(depende de T3.5)_. Pronto quando: 60 s sem falha.
+- [x] **T3.1** Copiar `schema/v1`, escrever `lock.json` e o verificador de hash _(depende de T0.4)_. Pronto quando: REQ-SCH-1.
+- [x] **T3.2** Gerador: modelo intermediário, com referências resolvidas e `allOf` achatado _(depende de T3.1)_. Pronto quando: Os 203 tipos classificados, nenhum sem regra.
+- [x] **T3.3** Emissão de structs, enums, `StrongId` e opcionais _(depende de T3.2)_. Pronto quando: Headers gerados compilam.
+- [x] **T3.4** Emissão de uniões discriminadas, `Unknown` e `ExtensibleEnum` _(depende de T3.3)_. Pronto quando: As 19 variantes de `SessionUpdate` presentes.
+- [x] **T3.5** Codecs gerados e anotações `x-deserialize-*` _(depende de T3.4, T1.3)_. Pronto quando: REQ-SCH-4 a 6.
+- [x] **T3.6** `methods.hpp` a partir de `meta.json` e `x-method` _(depende de T3.3)_. Pronto quando: 25 descritores, com direção e tipo corretos.
+- [x] **T3.7** Testes de round-trip gerados e fixtures escritas à mão _(depende de T3.5)_. Pronto quando: AT-10.
+- [x] **T3.8** Job `generate.py --check` _(depende de T3.5)_. Pronto quando: REQ-SCH-9.
+- [x] **T3.9** Alvo de fuzz do decoder de schema _(depende de T3.5)_. Pronto quando: 60 s sem falha.
 
 ## M4 Cliente
 

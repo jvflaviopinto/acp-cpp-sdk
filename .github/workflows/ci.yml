@@ -94,7 +94,8 @@ jobs:
       - name: Verificar formatação
         run: |
           clang-format-18 --version
-          git ls-files -z '*.hpp' '*.cpp' | xargs -0 -r clang-format-18 --dry-run --Werror
+          # Arquivos gerados ficam de fora: o gerador define o formato deles.
+          git ls-files -z '*.hpp' '*.cpp' \n            | grep -zvE '^(include/acp/schema/|src/schema/|tests/unit/schema/roundtrip_test)' \n            | xargs -0 -r clang-format-18 --dry-run --Werror
 
   tidy:
     name: clang-tidy
@@ -117,8 +118,10 @@ jobs:
       - name: Analisar
         run: |
           clang-tidy-19 --version
+          # Código gerado (src/schema e o teste de round-trip) fica de fora: os testes de
+          # round-trip e o fuzz o cobrem, e analisá-lo dobraria o tempo do job.
           git ls-files -z 'src/*.cpp' 'tests/*.cpp' 'adapters/*.cpp' 'examples/*.cpp' \
-            | grep -zv '^tests/package/' \
+            | grep -zvE '^(tests/package/|src/schema/|tests/unit/schema/roundtrip_test)' \
             | xargs -0 -r run-clang-tidy-19 -p build/dev -quiet
 
   package:
@@ -151,6 +154,16 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/check_includes.py
+
+  codegen:
+    name: generate --check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 tools/codegen/generate.py --check
 
   fuzz:
     name: fuzz (linux-clang-19)

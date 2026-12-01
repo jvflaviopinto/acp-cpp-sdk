@@ -46,12 +46,19 @@ acp_set_sanitizers(acp_rpc)
 
 # acp::protocol: tipos e codecs ACP, cliente e agente. Depende de acp::rpc (seção 4).
 add_library(acp_protocol STATIC
-    src/schema/anchor.cpp
+    src/schema/codecs_1.cpp
+    src/schema/codecs_2.cpp
+    src/schema/codecs_3.cpp
+    src/schema/codecs_4.cpp
 )
 add_library(acp::protocol ALIAS acp_protocol)
 target_link_libraries(acp_protocol PUBLIC acp::rpc PRIVATE $<BUILD_INTERFACE:acp_json_impl>)
 set_target_properties(acp_protocol PROPERTIES EXPORT_NAME protocol OUTPUT_NAME acp_protocol)
 acp_set_warnings(acp_protocol)
+if(MSVC)
+    # Os codecs gerados passam do limite padrão de seções de um objeto.
+    target_compile_options(acp_protocol PRIVATE /bigobj)
+endif()
 acp_set_sanitizers(acp_protocol)
 
 acp_install_component(rpc acp_rpc)

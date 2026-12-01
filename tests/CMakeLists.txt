@@ -75,3 +75,13 @@ add_test(NAME integration/stdio_echo
     COMMAND ${CMAKE_COMMAND} -DECHO=$<TARGET_FILE:acp_stdio_echo>
             -DWORK_DIR=${CMAKE_CURRENT_BINARY_DIR}
             -P ${CMAKE_CURRENT_SOURCE_DIR}/integration/stdio_echo.cmake)
+
+acp_add_unit_test(schema
+    SOURCES
+        unit/schema/roundtrip_test.cpp
+        unit/schema/tolerance_test.cpp
+    LIBRARIES acp::protocol acp_json_impl
+)
+if(MSVC)
+    target_compile_options(acp_unit_schema PRIVATE /bigobj)
+endif()

@@ -28,5 +28,8 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
   `$/cancel_request` nos dois sentidos, respostas automáticas da seção 6.3, limites,
   `StrayLinePolicy`, `Tracer` e API não tipada para métodos de extensão.
 - `acp::transport::StdioTransport` com `run_blocking()` para agentes simples.
+- `acp::schema`: tipos, codecs e descritores dos 25 métodos do ACP v1 gerados de `schema/v1`
+  (commit `927e318`, crate 1.22.0) por `tools/codegen/generate.py`, com as anotações
+  `x-deserialize-*` e alternativas `Unknown` em `SessionUpdate`, `ContentBlock` e `ToolCallContent`.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main
