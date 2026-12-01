@@ -68,7 +68,7 @@ public:
 
     /// Responde com `result`.
     void resolve(const R& result) {
-        core_.resolve([&result](JsonValue& json) { Codec<R>::encode(result, json); });
+        core_.resolve([&result](JsonValue& encoded) { Codec<R>::encode(result, encoded); });
     }
 
     /// Responde com erro.

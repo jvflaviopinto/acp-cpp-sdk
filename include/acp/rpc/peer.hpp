@@ -76,7 +76,7 @@ public:
     CallHandle call(Method<P, R> method, const std::type_identity_t<P>& params,
                     std::type_identity_t<core::Callback<void(core::Result<R>)>> done) {
         return call_erased(
-            method.name, [&params](JsonValue& json) { Codec<P>::encode(params, json); },
+            method.name, [&params](JsonValue& encoded) { Codec<P>::encode(params, encoded); },
             [done = std::move(done)](core::Result<const JsonValue*> result,
                                      DecodeContext& context) mutable {
                 if (!result) {
@@ -95,7 +95,7 @@ public:
     [[nodiscard]] core::Result<void> notify(Notification<P> notification,
                                             const std::type_identity_t<P>& params) {
         return notify_erased(notification.name,
-                             [&params](JsonValue& json) { Codec<P>::encode(params, json); });
+                             [&params](JsonValue& encoded) { Codec<P>::encode(params, encoded); });
     }
 
     /// Registra o handler de `method`. Parâmetros que não decodificam recebem `-32602` sem
@@ -105,9 +105,9 @@ public:
                     std::type_identity_t<core::Callback<void(P, Responder<R>)>> handler) {
         on_request_erased(method.name,
                           [handler = std::move(handler)](
-                              const JsonValue& json, DecodeContext& context,
+                              const JsonValue& encoded, DecodeContext& context,
                               detail::ResponderCore& core) mutable -> core::Result<void> {
-                              auto params = Codec<P>::decode(json, context);
+                              auto params = Codec<P>::decode(encoded, context);
                               if (!params) {
                                   return std::unexpected(std::move(params.error()));
                               }
@@ -123,9 +123,9 @@ public:
                          std::type_identity_t<core::Callback<void(P)>> handler) {
         on_notification_erased(
             notification.name,
-            [handler = std::move(handler)](const JsonValue& json,
+            [handler = std::move(handler)](const JsonValue& encoded,
                                            DecodeContext& context) mutable -> core::Result<void> {
-                auto params = Codec<P>::decode(json, context);
+                auto params = Codec<P>::decode(encoded, context);
                 if (!params) {
                     return std::unexpected(std::move(params.error()));
                 }

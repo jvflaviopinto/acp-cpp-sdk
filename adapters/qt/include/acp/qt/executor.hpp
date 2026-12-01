@@ -5,6 +5,7 @@
 #include <QObject>
 #include <QPointer>
 #include <memory>
+#include <type_traits>
 #include <utility>
 
 namespace acp::qt {
@@ -19,8 +20,8 @@ namespace acp::qt {
 /// Envolve `fn` para que ele não rode depois de `context` ser destruído (REQ-QT-6). Só a fachada
 /// Qt usa esta exceção à conclusão única (REQ-LIFE-4).
 template <class... Args>
-[[nodiscard]] core::Callback<void(Args...)> guarded(QObject* context,
-                                                    core::Callback<void(Args...)> fn) {
+[[nodiscard]] core::Callback<void(Args...)>
+guarded(QObject* context, std::type_identity_t<core::Callback<void(Args...)>> fn) {
     return [guard = QPointer<QObject>(context), fn = std::move(fn)](Args... args) mutable {
         if (!guard.isNull()) {
             fn(std::forward<Args>(args)...);

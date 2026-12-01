@@ -25,10 +25,11 @@ struct ProcessTransport::Impl : std::enable_shared_from_this<Impl> {
             return;
         }
         try {
-            auto exe = options.program;
-            if (!exe.has_parent_path()) {
-                if (auto found = bp::environment::find_executable(exe.string()); !found.empty()) {
-                    exe = found;
+            // Boost.Process usa boost::filesystem::path; a conversão passa por string.
+            std::string exe = options.program.string();
+            if (!options.program.has_parent_path()) {
+                if (auto found = bp::environment::find_executable(exe); !found.empty()) {
+                    exe = found.string();
                 }
             }
             const auto dir = options.working_directory.empty() ? std::filesystem::current_path()
@@ -39,10 +40,10 @@ struct ProcessTransport::Impl : std::enable_shared_from_this<Impl> {
                     env.emplace_back(key, value);
                 }
                 process.emplace(strand, exe, options.arguments, bp::process_stdio{in, out, err},
-                                bp::process_start_dir{dir}, bp::process_environment{env});
+                                bp::process_start_dir{dir.string()}, bp::process_environment{env});
             } else {
                 process.emplace(strand, exe, options.arguments, bp::process_stdio{in, out, err},
-                                bp::process_start_dir{dir});
+                                bp::process_start_dir{dir.string()});
             }
         } catch (const std::exception&) {
             if (events != nullptr) {

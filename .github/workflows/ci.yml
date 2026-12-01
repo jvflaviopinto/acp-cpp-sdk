@@ -151,8 +151,7 @@ jobs:
       - name: Projetos externos com find_package
         shell: bash
         run: |
-          deps="$(ls -d "$PWD"/build/release/vcpkg_installed/*/ | grep -v '/vcpkg/$' | head -1)"
-          cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package             "-DPROJECTS=rpc_only;protocol;asio" "-DEXTRA_PREFIX=$deps" -P tests/package/run.cmake
+          cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package             "-DPROJECTS=rpc_only;protocol;asio" -DDEPS_DIR=build/release/vcpkg_installed             -P tests/package/run.cmake
 
   includes:
     name: check_includes
