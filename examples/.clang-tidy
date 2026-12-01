@@ -1,0 +1,6 @@
+# Exemplos herdam a configuração da raiz.
+InheritParentConfig: true
+Checks: >
+  -cppcoreguidelines-pro-type-vararg,
+  -modernize-use-std-print
+# fprintf em vez de std::println: <print> não existe na libstdc++ 13, compilador mínimo.

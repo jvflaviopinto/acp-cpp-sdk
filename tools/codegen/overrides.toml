@@ -1,0 +1,41 @@
+# Exceções do gerador (REQ-SCH-8). É o único lugar para elas: nomes C++ que colidem com palavras
+# reservadas, uniões que ganham alternativa Unknown, tipos excluídos e nomes de membros de uniões
+# embutidas em objetos.
+
+[exclude]
+# Tipos de roteamento usados só pela documentação (x-docs-ignore). O Peer faz esse papel.
+types = [
+    "AgentRequest",
+    "AgentResponse",
+    "AgentNotification",
+    "ClientRequest",
+    "ClientResponse",
+    "ClientNotification",
+]
+
+[unknown_alternative]
+# Uniões fechadas no schema que ganham alternativa Unknown por tolerância (seção 7.1, Q4).
+unions = ["SessionUpdate", "ContentBlock", "ToolCallContent"]
+
+[rename.fields]
+# "Tipo.nomeDeFio" = "nome_cpp"
+"BooleanPropertySchema.default" = "default_value"
+"StringPropertySchema.default" = "default_value"
+"NumberPropertySchema.default" = "default_value"
+"IntegerPropertySchema.default" = "default_value"
+"MultiSelectPropertySchema.default" = "default_value"
+"StringPropertySchema.enum" = "enum_values"
+"StringMultiSelectItems.enum" = "enum_values"
+"EnumOption.const" = "const_value"
+"SessionCapabilities.delete" = "delete_session"
+
+[rename.enumerators]
+# "Enum.valorDeFio" = "nome_cpp"
+"ToolKind.delete" = "delete_"
+
+[embedded_union.member]
+# Nome do membro que guarda a união embutida num objeto. Padrão: "kind" para o discriminador
+# "type", o nome do discriminador em snake_case nos demais, e "alternative" sem discriminador.
+"ElicitationFormMode" = "scope"
+"ElicitationUrlMode" = "scope"
+"SetSessionConfigOptionRequest" = "value"

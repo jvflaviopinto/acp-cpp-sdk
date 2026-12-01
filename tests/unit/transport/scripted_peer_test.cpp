@@ -42,7 +42,8 @@ TEST_CASE("parse_script reads directions and skips comments", "[transport][scrip
     CHECK((*lines)[1].line_number == 3);
 
     CHECK_FALSE(acp::test::parse_script("? {}").has_value());
-    CHECK_FALSE(acp::test::parse_script("> {").has_value());
+    CHECK_FALSE(acp::test::parse_script("< {").has_value());
+    CHECK(acp::test::parse_script("> raw log line").has_value());
 }
 
 TEST_CASE("json_mismatch compares values with wildcards", "[transport][scripted_peer]") {

@@ -14,8 +14,8 @@
 
 namespace acp::test {
 
-/// Uma linha de roteiro `.jsonl`: `> {...}` é enviada pelo peer roteirizado, `< {...}` é
-/// esperada dele. Linhas vazias e iniciadas por `#` são comentários.
+/// Uma linha de roteiro `.jsonl`: `> ...` é enviada pelo peer roteirizado (JSON ou texto cru),
+/// `< {...}` é esperada dele. Linhas vazias e iniciadas por `#` são comentários.
 struct ScriptLine {
     enum class Direction { send, expect };
     Direction direction = Direction::send;

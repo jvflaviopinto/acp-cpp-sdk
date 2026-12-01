@@ -28,5 +28,23 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
   `$/cancel_request` nos dois sentidos, respostas automáticas da seção 6.3, limites,
   `StrayLinePolicy`, `Tracer` e API não tipada para métodos de extensão.
 - `acp::transport::StdioTransport` com `run_blocking()` para agentes simples.
+- `acp::schema`: tipos, codecs e descritores dos 25 métodos do ACP v1 gerados de `schema/v1`
+  (commit `927e318`, crate 1.22.0) por `tools/codegen/generate.py`, com as anotações
+  `x-deserialize-*` e alternativas `Unknown` em `SessionUpdate`, `ContentBlock` e `ToolCallContent`.
+- `acp::client`: `Connector`/`Connection`/`Session`/`PromptHandle` com negociação de versão,
+  capabilities derivadas dos handlers, gates de capability, roteamento de updates por sessão, um
+  turno ativo por sessão, `PermissionResponder` e o cancelamento do v1; `SessionState` e reducer
+  puro.
+- `acp::agent`: `Connector`, `Handlers`, `Reply` e `PromptContext`, com guarda antes de
+  `initialize`, `-32002` para sessão desconhecida e resposta `cancelled` depois do cancelamento.
+- Helpers de conteúdo (`acp::text`, `acp::image`, ...), `<acp/acp.hpp>` e os exemplos
+  `minimal_client` e `echo_agent`.
+- `acp::qt`: executor Qt, `ProcessTransport` com encerramento sem bloqueio, fachada `AgentClient`
+  com `PermissionRequest`, `SessionModel` com coalescência de sinais e `co_await` opcional
+  (`ACP_QT_WITH_QCORO`).
+- `acp::asio`: executor por strand, `BasicStreamTransport`, operações com completion tokens
+  (`async_initialize`, `async_new_session`, `async_prompt`, `async_call`) e cancelamento pelo slot
+  do Asio; `ProcessTransport` com Boost.Process v2 (`ACP_ASIO_USE_BOOST`).
+- Pacote CMake com os componentes `qt` e `asio` e suas dependências.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main

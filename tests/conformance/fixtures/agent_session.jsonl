@@ -1,0 +1,20 @@
+# Sessão de um agente ACP no formato que agentes reais usam, com as particularidades vistas em
+# campo: linha de log em stdout antes do initialize, _meta de fornecedor, campos desconhecidos,
+# update de subagente e chunks com messageId. Escrita à mão a partir do protocolo v1; não é
+# produzida pelo gerador (seção 10).
+#
+# `<` é o que o cliente deve enviar; `>` é o que o agente roteirizado responde. "*" casa com
+# qualquer valor.
+< {"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":1,"clientCapabilities":{"fs":{"readTextFile":false,"writeTextFile":false},"terminal":false},"clientInfo":{"name":"acp-cpp-minimal-client","version":"*"}}}
+> [agent] booting, log level=info
+> {"jsonrpc":"2.0","id":1,"result":{"protocolVersion":1,"agentCapabilities":{"loadSession":true,"promptCapabilities":{"image":true,"audio":false,"embeddedContext":true},"mcpCapabilities":{"http":false,"sse":false},"_meta":{"vendor.example/beta":true}},"authMethods":[],"agentInfo":{"name":"recorded-agent","version":"2.4.1"},"futureField":{"x":1}}}
+< {"jsonrpc":"2.0","id":2,"method":"session/new","params":{"cwd":"/work","mcpServers":[]}}
+> {"jsonrpc":"2.0","id":2,"result":{"sessionId":"sess_01","modes":{"currentModeId":"default","availableModes":[{"id":"default","name":"Default"},{"id":"plan","name":"Plan"}]}}}
+> {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_01","update":{"sessionUpdate":"available_commands_update","availableCommands":[{"name":"review","description":"Review the diff"}]}}}
+< {"jsonrpc":"2.0","id":3,"method":"session/prompt","params":{"sessionId":"sess_01","prompt":[{"type":"text","text":"What is 2+2?"}]}}
+> {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_01","update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"Simple arithmetic."}}}}
+> {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_01","update":{"sessionUpdate":"agent_message_chunk","messageId":"msg_1","content":{"type":"text","text":"2 + 2 "}}}}
+> {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_sub","update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":"subagent noise"}}}}
+> {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_01","update":{"sessionUpdate":"agent_message_chunk","messageId":"msg_1","content":{"type":"text","text":"= 4"}}}}
+> {"jsonrpc":"2.0","method":"session/update","params":{"sessionId":"sess_01","update":{"sessionUpdate":"usage_update","used":1200,"size":200000,"cost":{"amount":0.002,"currency":"USD"}}}}
+> {"jsonrpc":"2.0","id":3,"result":{"stopReason":"end_turn","_meta":{"vendor.example/latencyMs":812}}}

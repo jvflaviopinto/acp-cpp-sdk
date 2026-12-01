@@ -38,6 +38,17 @@ public:
 
     [[nodiscard]] const std::vector<std::string>& warnings() const noexcept { return warnings_; }
 
+    /// Número de avisos registrados; marca para `drop_warnings_from`.
+    [[nodiscard]] std::size_t warning_count() const noexcept { return warnings_.size(); }
+
+    /// Descarta os avisos registrados depois de `mark`, como os de uma tentativa de decodificação
+    /// que falhou.
+    void drop_warnings_from(std::size_t mark) noexcept {
+        if (mark < warnings_.size()) {
+            warnings_.resize(mark);
+        }
+    }
+
 private:
     std::vector<std::string> segments_;
     std::vector<std::string> warnings_;

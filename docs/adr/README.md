@@ -20,3 +20,4 @@ Modelo: [0000-template.md](0000-template.md). Só outra ADR ou RFC revoga uma de
 | [ADR-0014](0014-bibliotecas-estaticas.md) | As bibliotecas são estáticas | aceita |
 | [ADR-0015](0015-fluxo-de-trabalho.md) | Trunk-based simplificado, Conventional Commits, SemVer e Keep a Changelog | aceita |
 | [ADR-0016](0016-compiladores-minimos.md) | Compiladores mínimos confirmados no CI | aceita |
+| [ADR-0017](0017-awaitables-proprios.md) | O adaptador Qt usa awaitables próprios, sem depender de QCoro | aceita |

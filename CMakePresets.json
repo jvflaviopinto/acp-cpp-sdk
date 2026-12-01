@@ -24,7 +24,8 @@
       "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Debug",
         "ACP_BUILD_TESTS": "ON",
-        "VCPKG_MANIFEST_FEATURES": "tests"
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "ACP_BUILD_EXAMPLES": "ON"
       }
     },
     {
@@ -35,7 +36,8 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "ACP_SANITIZERS": "address;undefined",
         "ACP_BUILD_TESTS": "ON",
-        "VCPKG_MANIFEST_FEATURES": "tests"
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "ACP_BUILD_EXAMPLES": "ON"
       }
     },
     {
@@ -46,7 +48,8 @@
         "CMAKE_BUILD_TYPE": "Debug",
         "ACP_SANITIZERS": "thread",
         "ACP_BUILD_TESTS": "ON",
-        "VCPKG_MANIFEST_FEATURES": "tests"
+        "VCPKG_MANIFEST_FEATURES": "tests",
+        "ACP_BUILD_EXAMPLES": "ON"
       }
     },
     {

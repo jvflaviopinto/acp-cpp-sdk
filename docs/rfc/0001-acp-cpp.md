@@ -987,7 +987,7 @@ Oito questões precisam de resposta sua ou de medição antes do marco indicado.
 | Q4 | `SessionUpdate` é fechado no schema. Manter a alternativa `Unknown` por tolerância ou seguir o schema à risca? | M3 |
 | Q5 | Sessões de subagentes ganham API própria ou ficam só em `unrouted_update` na 0.1? | M4 |
 | Q6 | O `acp-tck` cobre só agentes. O que mais valida o lado cliente além das fixtures gravadas? | M5 |
-| Q7 | O adaptador Qt depende de QCoro ou ganha awaitables próprios? | M6 |
+| Q7 | O adaptador Qt depende de QCoro ou ganha awaitables próprios? **Decidida em [ADR-0017](../adr/0017-awaitables-proprios.md): awaitables próprios.** | M6 |
 | Q8 | Os métodos instáveis entram atrás de uma opção de build depois da 0.1? | Depois da 0.1 |
 
 ### Riscos

@@ -1,0 +1,49 @@
+name: Fuzz prolongado
+
+# T8.3 / AT-15: os alvos de fuzz rodam 10 minutos cada, toda noite e sob demanda. O CI de cada
+# PR roda 60 s por alvo.
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+    inputs:
+      seconds:
+        description: Segundos por alvo
+        default: "600"
+
+permissions:
+  contents: read
+
+jobs:
+  fuzz:
+    name: fuzz (${{ matrix.target }})
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [fuzz_line_framer, fuzz_envelope, fuzz_schema]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clang 19
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 libclang-rt-19-dev
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: linux-clang-19-fuzz
+      - name: Compilar
+        run: |
+          cmake --preset fuzz -DCMAKE_CXX_COMPILER=clang++-19
+          cmake --build --preset fuzz --target ${{ matrix.target }}
+      - name: Corpus inicial das fixtures
+        run: |
+          mkdir -p corpus
+          find tests/conformance/fixtures -name '*.jsonl' -exec cp {} corpus/ \;
+      - name: Rodar
+        run: |
+          build/fuzz/tests/fuzz/${{ matrix.target }} corpus \
+            -max_total_time=${{ github.event.inputs.seconds || '600' }} -print_final_stats=1
+      - name: Anexar falhas
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-${{ matrix.target }}
+          path: crash-*

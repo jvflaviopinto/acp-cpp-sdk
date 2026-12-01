@@ -27,3 +27,6 @@ timeout-*
 # Sistema
 .DS_Store
 Thumbs.db
+
+# Ferramentas locais
+aqtinstall.log

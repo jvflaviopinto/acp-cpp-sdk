@@ -41,6 +41,8 @@ runs:
           retry "$root/bootstrap-vcpkg.sh" -disableMetrics
         fi
         echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
+        # Usa o cmake e o ninja já instalados: evita downloads do GitHub, que falham de vez em quando.
+        echo "VCPKG_FORCE_SYSTEM_BINARIES=1" >> "$GITHUB_ENV"
         echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-cache" >> "$GITHUB_ENV"
         mkdir -p "$RUNNER_TEMP/vcpkg-cache"
 

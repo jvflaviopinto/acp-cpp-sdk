@@ -78,9 +78,11 @@ jobs:
         run: sudo sysctl vm.mmap_rnd_bits=28
       - uses: ./.github/actions/setup
         with:
-          cache-key: linux-clang-19
+          cache-key: linux-clang-19-asio
       - name: Configurar
-        run: cmake --preset ${{ matrix.preset }} -DACP_WARNINGS_AS_ERRORS=ON
+        run: >
+          cmake --preset ${{ matrix.preset }} -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_ASIO=ON
+          "-DVCPKG_MANIFEST_FEATURES=tests;asio"
       - name: Compilar
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Testar
@@ -94,7 +96,8 @@ jobs:
       - name: Verificar formatação
         run: |
           clang-format-18 --version
-          git ls-files -z '*.hpp' '*.cpp' | xargs -0 -r clang-format-18 --dry-run --Werror
+          # Arquivos gerados ficam de fora: o gerador define o formato deles.
+          git ls-files -z '*.hpp' '*.cpp' \n            | grep -zvE '^(include/acp/schema/|src/schema/|tests/unit/schema/roundtrip_test)' \n            | xargs -0 -r clang-format-18 --dry-run --Werror
 
   tidy:
     name: clang-tidy
@@ -117,8 +120,10 @@ jobs:
       - name: Analisar
         run: |
           clang-tidy-19 --version
-          git ls-files -z 'src/*.cpp' 'tests/*.cpp' 'adapters/*.cpp' 'examples/*.cpp' \
-            | grep -zv '^tests/package/' \
+          # Código gerado (src/schema e o teste de round-trip) fica de fora: os testes de
+          # round-trip e o fuzz o cobrem, e analisá-lo dobraria o tempo do job.
+          git ls-files -z 'src/*.cpp' 'tests/*.cpp' 'examples/*.cpp' \
+            | grep -zvE '^(tests/package/|src/schema/|tests/unit/schema/roundtrip_test)' \
             | xargs -0 -r run-clang-tidy-19 -p build/dev -quiet
 
   package:
@@ -139,11 +144,14 @@ jobs:
         with:
           cache-key: ${{ matrix.name }}
       - name: Compilar release
+        shell: bash
         run: |
-          cmake --preset release -DACP_WARNINGS_AS_ERRORS=ON
+          cmake --preset release -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_ASIO=ON "-DVCPKG_MANIFEST_FEATURES=asio"
           cmake --build --preset release
       - name: Projetos externos com find_package
-        run: cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package -P tests/package/run.cmake
+        shell: bash
+        run: |
+          cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package             "-DPROJECTS=rpc_only;protocol;asio" -DDEPS_DIR=build/release/vcpkg_installed             -P tests/package/run.cmake
 
   includes:
     name: check_includes
@@ -151,6 +159,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/check_includes.py
+      - run: python3 tools/check_readme.py
+
+  codegen:
+    name: generate --check
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: python3 tools/codegen/generate.py --check
 
   fuzz:
     name: fuzz (linux-clang-19)
@@ -173,3 +192,98 @@ jobs:
             echo "== $target"
             "$target" -max_total_time=60 -print_final_stats=1
           done
+
+  qt:
+    name: qt (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc-13, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13, arch: linux_gcc_64 }
+          - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl, arch: win64_msvc2022_64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          arch: ${{ matrix.arch }}
+          cache: true
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}
+      - name: Configurar
+        shell: bash
+        run: >
+          cmake --preset dev -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_QT=ON
+          -DACP_QT_WITH_QCORO=ON "-DCMAKE_PREFIX_PATH=$QT_ROOT_DIR"
+      - name: Compilar
+        run: cmake --build --preset dev
+      - name: Testar
+        run: ctest --preset dev --timeout 120
+
+  asio:
+    name: asio (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc-13, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13, features: "tests;asio", boost: "OFF" }
+          - { name: linux-boost, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13, features: "tests;boost", boost: "ON" }
+          - { name: macos, os: macos-15, cc: clang, cxx: clang++, features: "tests;asio", boost: "OFF" }
+          - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl, features: "tests;asio", boost: "OFF" }
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}-asio
+      - name: Configurar
+        shell: bash
+        run: >
+          cmake --preset dev -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_ASIO=ON
+          -DACP_ASIO_USE_BOOST=${{ matrix.boost }} "-DVCPKG_MANIFEST_FEATURES=${{ matrix.features }}"
+      - name: Compilar
+        run: cmake --build --preset dev
+      - name: Testar
+        run: ctest --preset dev --timeout 120
+
+  # AT-16 (T5.5): acp-tck contra o echo_agent. Não bloqueia o merge enquanto o TCK for
+  # experimental (seção 9); o relatório fica anexado ao job.
+  tck:
+    name: acp-tck (echo_agent)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    env:
+      CC: gcc-13
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: linux-gcc-13
+      - name: Compilar echo_agent
+        run: |
+          cmake --preset dev
+          cmake --build --preset dev --target echo_agent
+      - uses: astral-sh/setup-uv@v6
+      - name: Rodar acp-tck v0.5.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/tck-wd"
+          uvx --from git+https://github.com/agentclientprotocol/acp-tck@v0.5.0 acp-tck \
+            --report-json tck-report.json --agent-cwd "$RUNNER_TEMP/tck-wd" \
+            -- "$PWD/build/dev/examples/echo_agent"
+      - name: Anexar relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acp-tck-report
+          path: tck-report.json
+          if-no-files-found: warn
