@@ -33,11 +33,12 @@ namespace detail {
 template <class T, class Token, class Start>
 auto async_op(Strand strand, Start start, Token&& token) {
     return net::async_initiate<Token, void(core::Result<T>)>(
-        [](auto handler, Strand strand, Start start) {
-            using Handler = std::decay_t<decltype(handler)>;
-            auto slot = net::get_associated_cancellation_slot(handler);
-            auto pending = std::make_shared<std::optional<Handler>>(std::move(handler));
-            net::post(strand, [strand, slot, pending, start = std::move(start)]() mutable {
+        [](auto initial_handler, Strand op_strand, Start op_start) {
+            using Handler = std::decay_t<decltype(initial_handler)>;
+            auto slot = net::get_associated_cancellation_slot(initial_handler);
+            auto pending = std::make_shared<std::optional<Handler>>(std::move(initial_handler));
+            net::post(op_strand, [strand = op_strand, slot, pending,
+                                  start = std::move(op_start)]() mutable {
                 core::Callback<void(core::Result<T>)> done =
                     [strand, slot, pending](core::Result<T> result) mutable {
                         if (!pending->has_value()) {
@@ -46,10 +47,10 @@ auto async_op(Strand strand, Start start, Token&& token) {
                         if (slot.is_connected()) {
                             slot.clear();
                         }
-                        Handler handler = std::move(**pending);
+                        Handler completion = std::move(**pending);
                         pending->reset();
-                        auto executor = net::get_associated_executor(handler, strand);
-                        net::dispatch(executor, [handler = std::move(handler),
+                        auto executor = net::get_associated_executor(completion, strand);
+                        net::dispatch(executor, [handler = std::move(completion),
                                                  result = std::move(result)]() mutable {
                             std::move(handler)(std::move(result));
                         });

@@ -16,6 +16,7 @@
 #include <string>
 #include <utility>
 #include <variant>
+#include <vector>
 
 namespace net = acp::asio::net;
 namespace schema = acp::schema;
@@ -53,17 +54,23 @@ struct Fixture {
 
 net::awaitable<void> full_flow(Fixture& f, std::optional<schema::StopReason>& stop,
                                std::string& reply) {
-    auto connection = co_await acp::asio::async_initialize(
-        f.client_strand, *f.connector, schema::Implementation{.name = "asio", .version = "1"},
-        net::use_awaitable);
+    // Argumentos em variáveis locais: temporários com chaves dentro de co_await geram um ICE no
+    // GCC 13.
+    schema::Implementation info{};
+    info.name = "asio";
+    info.version = "1";
+    auto connection = co_await acp::asio::async_initialize(f.client_strand, *f.connector,
+                                                           std::move(info), net::use_awaitable);
     REQUIRE(connection.has_value());
     schema::NewSessionRequest request{};
     request.cwd = "/";
     auto session = co_await acp::asio::async_new_session(f.client_strand, *connection, request,
                                                          net::use_awaitable);
     REQUIRE(session.has_value());
-    auto response = co_await acp::asio::async_prompt(f.client_strand, *session,
-                                                     {acp::text("hello asio")}, net::use_awaitable);
+    std::vector<schema::ContentBlock> content;
+    content.push_back(acp::text("hello asio"));
+    auto response = co_await acp::asio::async_prompt(f.client_strand, *session, std::move(content),
+                                                     net::use_awaitable);
     REQUIRE(response.has_value());
     stop = response->stop_reason;
     for (const auto& entry : session->state().timeline) {
