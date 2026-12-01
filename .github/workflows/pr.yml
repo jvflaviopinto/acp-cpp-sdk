@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha }}
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -48,7 +48,8 @@ jobs:
           TITLE: ${{ github.event.pull_request.title }}
           BODY: ${{ github.event.pull_request.body }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
-          BASE: ${{ github.event.pull_request.base.sha }}
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
         run: |
           if [[ ",$LABELS," == *",skip-changelog,"* ]]; then
             echo "Rótulo skip-changelog presente; verificação dispensada."
@@ -56,7 +57,7 @@ jobs:
           fi
           # feat, fix, perf, revert e qualquer mudança incompatível afetam quem usa o SDK.
           if [[ "$TITLE" =~ ^(feat|fix|perf|revert)(\(.*\))?!?: || "$TITLE" =~ ^[a-z]+(\(.*\))?!: || "$BODY" == *"BREAKING CHANGE:"* ]]; then
-            if git diff --quiet "$BASE" HEAD -- CHANGELOG.md; then
+            if ! gh api --paginate "repos/$GITHUB_REPOSITORY/pulls/$PR/files" --jq '.[].filename' | grep -qx CHANGELOG.md; then
               echo "::error::Este PR muda o comportamento visível; acrescente uma entrada em [Unreleased] no CHANGELOG.md ou use o rótulo skip-changelog."
               exit 1
             fi
