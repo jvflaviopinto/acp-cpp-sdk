@@ -5,13 +5,130 @@
 #include <span>
 #include <utility>
 
+#ifdef Q_OS_WIN
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#else
+#include <sys/types.h>
+#include <unistd.h>
+
+#include <csignal>
+#endif
+
 namespace acp::qt {
+
+namespace detail {
+
+/// A árvore de processos do agente: o processo iniciado e tudo que ele iniciar. Filho do
+/// `QProcess`, morre com ele.
+class ProcessTree final : public QObject {
+public:
+    explicit ProcessTree(QProcess* process) : QObject(process), process_(process) {
+#ifndef Q_OS_WIN
+        // Sessão e grupo próprios: o PID do agente vira o ID do grupo. setsid é
+        // async-signal-safe, como o modificador exige.
+        process->setChildProcessModifier([] { ::setsid(); });
+#endif
+        connect(process, &QProcess::finished, this, [this] { reap(); });
+    }
+    ProcessTree(const ProcessTree&) = delete;
+    ProcessTree(ProcessTree&&) = delete;
+    ProcessTree& operator=(const ProcessTree&) = delete;
+    ProcessTree& operator=(ProcessTree&&) = delete;
+    ~ProcessTree() override { reap(); }
+
+    /// Logo depois de `start()`: guarda o grupo ou põe o processo no Job Object.
+    void attach() noexcept {
+        const auto pid = process_->processId();
+        if (pid <= 0) {
+            return;
+        }
+#ifdef Q_OS_WIN
+        // O processo acabou de ser criado e ainda não teve tempo de iniciar filhos; os que vierem
+        // herdam o job.
+        HANDLE job = CreateJobObjectW(nullptr, nullptr);
+        if (job == nullptr) {
+            return;
+        }
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        HANDLE handle =
+            OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
+        const bool assigned = handle != nullptr
+                              && SetInformationJobObject(job, JobObjectExtendedLimitInformation,
+                                                         &limits, sizeof(limits))
+                                     != 0
+                              && AssignProcessToJobObject(job, handle) != 0;
+        if (handle != nullptr) {
+            CloseHandle(handle);
+        }
+        if (!assigned) {
+            CloseHandle(job);
+            return;
+        }
+        job_ = job;
+#else
+        group_ = static_cast<pid_t>(pid);
+#endif
+    }
+
+    /// Pede o encerramento: SIGTERM ao grupo no Unix; no Windows, `QProcess::terminate()`.
+    void terminate() {
+#ifndef Q_OS_WIN
+        if (group_ > 0 && ::kill(-group_, SIGTERM) == 0) {
+            return;
+        }
+#endif
+        process_->terminate();
+    }
+
+    /// Encerra a árvore à força.
+    void kill() {
+#ifdef Q_OS_WIN
+        if (job_ != nullptr) {
+            TerminateJobObject(job_, 1);
+        }
+#else
+        if (group_ > 0) {
+            ::kill(-group_, SIGKILL);
+        }
+#endif
+        process_->kill();
+    }
+
+private:
+    /// Encerra o que sobrou da árvore depois que o processo iniciado terminou.
+    void reap() noexcept {
+#ifdef Q_OS_WIN
+        if (job_ != nullptr) {
+            CloseHandle(job_); // KILL_ON_JOB_CLOSE encerra os processos restantes
+            job_ = nullptr;
+        }
+#else
+        if (group_ > 0) {
+            ::kill(-group_, SIGKILL);
+            group_ = 0;
+        }
+#endif
+    }
+
+    QProcess* process_;
+#ifdef Q_OS_WIN
+    HANDLE job_ = nullptr;
+#else
+    pid_t group_ = 0;
+#endif
+};
+
+} // namespace detail
 
 namespace {
 
 // Encerramento sem bloquear (REQ-QT-4): fecha o stdin, espera o prazo, terminate(), espera de
 // novo, kill(). O QProcess não tem pai e se apaga quando termina; waitForFinished é proibido.
-void retire(QProcess* process, std::chrono::milliseconds grace) {
+void retire(QProcess* process, detail::ProcessTree* tree, std::chrono::milliseconds grace) {
     if (process->state() == QProcess::NotRunning) {
         process->deleteLater();
         return;
@@ -19,13 +136,23 @@ void retire(QProcess* process, std::chrono::milliseconds grace) {
     QObject::connect(process, &QProcess::finished, process, &QObject::deleteLater);
     process->closeWriteChannel();
     const auto ms = static_cast<int>(grace.count());
-    QTimer::singleShot(ms, process, [process, ms] {
+    const QPointer<detail::ProcessTree> guard{tree};
+    QTimer::singleShot(ms, process, [process, guard, ms] {
         if (process->state() == QProcess::NotRunning) {
             return;
         }
-        process->terminate();
-        QTimer::singleShot(ms, process, [process] {
-            if (process->state() != QProcess::NotRunning) {
+        if (guard) {
+            guard->terminate();
+        } else {
+            process->terminate();
+        }
+        QTimer::singleShot(ms, process, [process, guard] {
+            if (process->state() == QProcess::NotRunning) {
+                return;
+            }
+            if (guard) {
+                guard->kill();
+            } else {
                 process->kill();
             }
         });
@@ -56,6 +183,12 @@ ProcessTransport::ProcessTransport(ProcessOptions options, QObject* parent)
             Qt::QueuedConnection);
     connect(process_, &QProcess::started, this, &ProcessTransport::processStarted,
             Qt::QueuedConnection);
+    if (options_.kill_process_tree) {
+        tree_ = new detail::ProcessTree(process_);
+    }
+    if (options_.configure) {
+        options_.configure(*process_);
+    }
 }
 
 ProcessTransport::~ProcessTransport() {
@@ -68,6 +201,9 @@ void ProcessTransport::start(transport::TransportEvents& events) {
     }
     events_ = &events;
     process_->start(QIODevice::ReadWrite);
+    if (tree_ != nullptr) {
+        tree_->attach();
+    }
 }
 
 core::Result<void> ProcessTransport::write(std::string frame) {
@@ -97,7 +233,7 @@ void ProcessTransport::close() noexcept {
     events_ = nullptr;
     try {
         process_->disconnect(this);
-        retire(process_, options_.grace);
+        retire(process_, tree_, options_.grace);
     } catch (...) { // NOLINT(bugprone-empty-catch): close() é noexcept
     }
 }

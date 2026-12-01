@@ -37,12 +37,19 @@ if(ACP_BUILD_TESTS)
         tests/agent_client_test.cpp
         tests/executor_test.cpp
         tests/session_model_test.cpp
+        tests/process_tree_test.cpp
     )
     if(ACP_QT_WITH_QCORO)
         target_sources(acp_qt_tests PRIVATE tests/coro_test.cpp)
     endif()
     set_target_properties(acp_qt_tests PROPERTIES AUTOMOC ON)
     target_link_libraries(acp_qt_tests PRIVATE acp::qt Qt6::Test Catch2::Catch2 acp_test_support)
+    # Lançador de teste que imita o npx: inicia um filho e ignora o stdin.
+    add_executable(acp_qt_tree_helper tests/tree_helper.cpp)
+    target_link_libraries(acp_qt_tree_helper PRIVATE Qt6::Core)
+    target_compile_definitions(acp_qt_tests PRIVATE
+        ACP_TREE_HELPER="$<TARGET_FILE:acp_qt_tree_helper>")
+    add_dependencies(acp_qt_tests acp_qt_tree_helper)
     if(TARGET echo_agent)
         target_compile_definitions(acp_qt_tests PRIVATE ACP_ECHO_AGENT="$<TARGET_FILE:echo_agent>")
         add_dependencies(acp_qt_tests echo_agent)

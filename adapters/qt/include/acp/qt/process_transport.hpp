@@ -1,5 +1,6 @@
 #pragma once
 
+#include "acp/core/callback.hpp"
 #include "acp/core/result.hpp"
 #include "acp/transport/transport.hpp"
 
@@ -16,6 +17,10 @@
 
 namespace acp::qt {
 
+namespace detail {
+class ProcessTree;
+} // namespace detail
+
 /// Como iniciar o agente.
 struct ProcessOptions {
     QString program;
@@ -26,6 +31,18 @@ struct ProcessOptions {
     QString working_directory;
     /// Prazo entre fechar o stdin e `terminate()`, e entre `terminate()` e `kill()` (REQ-QT-4).
     std::chrono::milliseconds grace{2000};
+    /// Encerra a árvore inteira do agente, não só o processo iniciado. Lançadores como `npx` e
+    /// `cmd /c` iniciam o agente como filho; sem isto, ele sobrevive ao `kill()`.
+    ///
+    /// No Unix o agente roda numa sessão própria (`setsid`), e `terminate()`/`kill()` sinalizam o
+    /// grupo. No Windows ele entra num Job Object com `KILL_ON_JOB_CLOSE`. Quando o processo
+    /// iniciado termina, o que sobrou da árvore é encerrado.
+    bool kill_process_tree = true;
+    /// Chamado com o `QProcess` configurado, logo antes de `start()`, para ajustes que o SDK não
+    /// cobre, como `setChildProcessModifier`, `setUnixProcessParameters` ou
+    /// `setCreateProcessArgumentsModifier`. No Unix, trocar o modificador de processo filho
+    /// substitui o `setsid` de `kill_process_tree`.
+    core::Callback<void(QProcess&)> configure;
 };
 
 /// Transporte por subprocesso com `QProcess` (REQ-QT-3): stdout alimenta `on_bytes`, stderr sai
@@ -69,6 +86,7 @@ private:
 
     ProcessOptions options_;
     QProcess* process_;
+    detail::ProcessTree* tree_ = nullptr; // filho de process_
     transport::TransportEvents* events_ = nullptr;
     QByteArray stderr_buffer_;
     bool closed_ = false;
