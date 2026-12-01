@@ -1,0 +1,66 @@
+name: Pull request
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  title:
+    # O título vira a mensagem do commit de squash no main, então ele é o commit convencional.
+    name: PR title
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validar Conventional Commits
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|perf|refactor|docs|test|build|ci|chore|style|revert)(\([a-z0-9][a-z0-9/_-]*\))?!?: [^ ].{0,98}$'
+          if [[ ! "$TITLE" =~ $pattern ]]; then
+            echo "::error::Título fora do padrão Conventional Commits: '$TITLE'"
+            echo "Formato: <tipo>(<escopo>)!: <resumo>, por exemplo 'feat(rpc): T2.2 tabela de chamadas pendentes'."
+            echo "Tipos: feat fix perf refactor docs test build ci chore style revert. Até 100 caracteres."
+            exit 1
+          fi
+          echo "Título válido: $TITLE"
+
+  changelog:
+    name: Changelog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Validar formato Keep a Changelog
+        run: python3 tools/release/changelog.py check
+      - name: Exigir entrada para mudanças visíveis
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+          BODY: ${{ github.event.pull_request.body }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: |
+          if [[ ",$LABELS," == *",skip-changelog,"* ]]; then
+            echo "Rótulo skip-changelog presente; verificação dispensada."
+            exit 0
+          fi
+          # feat, fix, perf, revert e qualquer mudança incompatível afetam quem usa o SDK.
+          if [[ "$TITLE" =~ ^(feat|fix|perf|revert)(\(.*\))?!?: || "$TITLE" =~ ^[a-z]+(\(.*\))?!: || "$BODY" == *"BREAKING CHANGE:"* ]]; then
+            if git diff --quiet "$BASE" HEAD -- CHANGELOG.md; then
+              echo "::error::Este PR muda o comportamento visível; acrescente uma entrada em [Unreleased] no CHANGELOG.md ou use o rótulo skip-changelog."
+              exit 1
+            fi
+            echo "CHANGELOG.md atualizado."
+          else
+            echo "Tipo sem efeito para quem usa; entrada no changelog opcional."
+          fi

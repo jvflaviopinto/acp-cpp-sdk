@@ -1,0 +1,54 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: GitHub Release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Validar tag
+        id: tag
+        run: |
+          tag="${GITHUB_REF_NAME}"
+          version="${tag#v}"
+          semver='^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z.-]+)?(\+[0-9A-Za-z.-]+)?$'
+          [[ "$tag" == v* && "$version" =~ $semver ]] || { echo "::error::Tag '$tag' não é vX.Y.Z do SemVer 2.0.0"; exit 1; }
+          [[ "$(git cat-file -t "$tag")" == "tag" ]] || { echo "::error::Use tag anotada: git tag -a $tag -m '$tag'"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "::error::A tag deve apontar para um commit do main"; exit 1; }
+          if [[ -f CMakeLists.txt ]]; then
+            cmake_version="$(sed -nE 's/^project\(acp[^)]*VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt | head -1)"
+            core="${version%%[-+]*}"
+            [[ "$cmake_version" == "$core" ]] || { echo "::error::CMakeLists.txt declara '$cmake_version', a tag é '$core'"; exit 1; }
+          fi
+          prerelease=false
+          [[ "$version" == *-* ]] && prerelease=true
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "prerelease=$prerelease" >> "$GITHUB_OUTPUT"
+
+      - name: Validar changelog e extrair notas
+        run: |
+          python3 tools/release/changelog.py check
+          python3 tools/release/changelog.py notes "${{ steps.tag.outputs.version }}" > "$RUNNER_TEMP/notes.md"
+          cat "$RUNNER_TEMP/notes.md"
+
+      - name: Publicar GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          flags=()
+          [[ "${{ steps.tag.outputs.prerelease }}" == true ]] && flags+=(--prerelease)
+          gh release create "$GITHUB_REF_NAME" --verify-tag \
+            --title "$GITHUB_REF_NAME" --notes-file "$RUNNER_TEMP/notes.md" "${flags[@]}"
