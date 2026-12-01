@@ -16,5 +16,7 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 - `acp::core::library_version()` devolve a versão SemVer da biblioteca linkada.
 - `vcpkg.json` com as features `tests`, `qt` e `asio`, e testes Catch2 v3 registrados no `ctest`
   pelos presets `dev`, `asan` e `tsan`.
+- Instalação com pacote CMake por componentes: `find_package(acp CONFIG COMPONENTS rpc protocol)`
+  entrega `acp::rpc` e `acp::protocol`.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main

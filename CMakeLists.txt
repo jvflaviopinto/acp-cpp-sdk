@@ -9,6 +9,7 @@ list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(AcpOptions)
 include(AcpWarnings)
 include(AcpSanitizers)
+include(AcpInstall)
 
 # acp::rpc: tipos utilitários, transporte, framing e Peer. Não conhece ACP (seção 4).
 add_library(acp_rpc STATIC
@@ -34,6 +35,11 @@ target_link_libraries(acp_protocol PUBLIC acp::rpc)
 set_target_properties(acp_protocol PROPERTIES EXPORT_NAME protocol OUTPUT_NAME acp_protocol)
 acp_set_warnings(acp_protocol)
 acp_set_sanitizers(acp_protocol)
+
+acp_install_component(rpc acp_rpc)
+acp_install_component(protocol acp_protocol)
+install(DIRECTORY include/ DESTINATION ${CMAKE_INSTALL_INCLUDEDIR})
+acp_install_package()
 
 if(ACP_BUILD_TESTS)
     enable_testing()

@@ -47,3 +47,26 @@ jobs:
         run: |
           clang-format-18 --version
           git ls-files -z '*.hpp' '*.cpp' | xargs -0 -r clang-format-18 --dry-run --Werror
+  package:
+    name: package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13 }
+          - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl }
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}
+      - name: Compilar release
+        run: |
+          cmake --preset release -DACP_WARNINGS_AS_ERRORS=ON
+          cmake --build --preset release
+      - name: Projetos externos com find_package
+        run: cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package -P tests/package/run.cmake

@@ -8,7 +8,7 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 - [x] **T0.2** `vcpkg.json`, Catch2 e um teste trivial no `ctest` _(depende de T0.1)_. Pronto quando: `ctest --preset dev` verde.
 - [ ] **T0.3** CI com a matriz de compiladores, `asan`, `tsan`, formatação e análise estática _(depende de T0.2)_. Pronto quando: Pipeline verde; mínimos de compilador confirmados, inclusive Apple Clang.
 - [x] **T0.4** `CLAUDE.md`, `.clang-format`, `.clang-tidy`, `docs/rfc`, `docs/adr` e `docs/TASKS.md` _(depende de T0.1)_. Pronto quando: Arquivos presentes e verificação de formato no CI.
-- [ ] **T0.5** Instalação, exportação e projeto externo mínimo em `tests/package` _(depende de T0.1)_. Pronto quando: Projeto externo configura com `find_package(acp)`.
+- [x] **T0.5** Instalação, exportação e projeto externo mínimo em `tests/package` _(depende de T0.1)_. Pronto quando: Projeto externo configura com `find_package(acp)`.
 
 ## M1 Tipos e framing
 
