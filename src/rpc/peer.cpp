@@ -272,7 +272,7 @@ void PeerState::dispatch(const std::string& frame) {
 }
 
 void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::size_t bytes) {
-    const RequestId id = request_id;
+    const RequestId& id = request_id;
     trace(TraceDirection::inbound, TraceKind::request, env.method, env.id, bytes, {});
     if (env.params_invalid) {
         Json data = Json::object();
