@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.25)
 
 # A versão vive só aqui; o workflow de release confere a tag contra esta linha.
-project(acp VERSION 0.1.0 LANGUAGES CXX)
+project(acp VERSION 0.2.0 LANGUAGES CXX)
 
 set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
