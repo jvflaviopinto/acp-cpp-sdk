@@ -22,10 +22,10 @@ jobs:
         include:
           - { name: linux-gcc-13, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13 }
           - { name: linux-gcc-14, os: ubuntu-24.04, cc: gcc-14, cxx: g++-14 }
-          - { name: linux-clang-17, os: ubuntu-24.04, cc: clang-17, cxx: clang++-17, apt: clang-17 }
-          - { name: linux-clang-18, os: ubuntu-24.04, cc: clang-18, cxx: clang++-18 }
-          - { name: macos-14-appleclang, os: macos-14, cc: clang, cxx: clang++ }
-          - { name: macos-15-appleclang, os: macos-15, cc: clang, cxx: clang++ }
+          - { name: linux-clang-19, os: ubuntu-24.04, cc: clang-19, cxx: clang++-19, apt: clang-19 }
+          - { name: linux-clang-20, os: ubuntu-24.04, cc: clang-20, cxx: clang++-20, apt: clang-20 }
+          - { name: macos-xcode-16.0, os: macos-15, cc: clang, cxx: clang++, xcode: "16.0" }
+          - { name: macos-xcode-latest, os: macos-15, cc: clang, cxx: clang++ }
           - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl }
     runs-on: ${{ matrix.os }}
     env:
@@ -36,6 +36,11 @@ jobs:
       - name: Compilador extra
         if: matrix.apt
         run: sudo apt-get update -qq && sudo apt-get install -y -qq ${{ matrix.apt }}
+      - name: Selecionar Xcode
+        if: matrix.xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          sudo xcode-select -s "/Applications/Xcode_${{ matrix.xcode }}.app"
       - uses: ./.github/actions/setup
         with:
           cache-key: ${{ matrix.name }}
@@ -51,27 +56,29 @@ jobs:
         run: ctest --preset dev
 
   sanitizers:
-    name: ${{ matrix.preset }} (linux-clang-18)
+    name: ${{ matrix.preset }} (linux-clang-19)
     strategy:
       fail-fast: false
       matrix:
         preset: [asan, tsan]
     runs-on: ubuntu-24.04
     env:
-      CC: clang-18
-      CXX: clang++-18
+      CC: clang-19
+      CXX: clang++-19
       ASAN_OPTIONS: detect_leaks=1:strict_string_checks=1:detect_stack_use_after_return=1
       UBSAN_OPTIONS: print_stacktrace=1:halt_on_error=1
       TSAN_OPTIONS: halt_on_error=1:second_deadlock_stack=1
     steps:
       - uses: actions/checkout@v4
-      # Kernels recentes usam mais bits de ASLR do que o TSan do LLVM 18 aceita.
+      - name: Clang 19
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19
+      # Kernels recentes usam mais bits de ASLR do que o TSan aceita.
       - name: Ajustar ASLR para TSan
         if: matrix.preset == 'tsan'
         run: sudo sysctl vm.mmap_rnd_bits=28
       - uses: ./.github/actions/setup
         with:
-          cache-key: linux-clang-18
+          cache-key: linux-clang-19
       - name: Configurar
         run: cmake --preset ${{ matrix.preset }} -DACP_WARNINGS_AS_ERRORS=ON
       - name: Compilar
@@ -93,13 +100,15 @@ jobs:
     name: clang-tidy
     runs-on: ubuntu-24.04
     env:
-      CC: clang-18
-      CXX: clang++-18
+      CC: clang-19
+      CXX: clang++-19
     steps:
       - uses: actions/checkout@v4
+      - name: Clang 19 e clang-tidy 19
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 clang-tidy-19
       - uses: ./.github/actions/setup
         with:
-          cache-key: linux-clang-18
+          cache-key: linux-clang-19
       - name: Configurar
         run: cmake --preset dev
       # Gera os headers de terceiros (vcpkg) e quaisquer fontes geradas antes da análise.
@@ -107,10 +116,10 @@ jobs:
         run: cmake --build --preset dev
       - name: Analisar
         run: |
-          clang-tidy-18 --version
+          clang-tidy-19 --version
           git ls-files -z 'src/*.cpp' 'tests/*.cpp' 'adapters/*.cpp' 'examples/*.cpp' \
             | grep -zv '^tests/package/' \
-            | xargs -0 -r run-clang-tidy-18 -p build/dev -quiet
+            | xargs -0 -r run-clang-tidy-19 -p build/dev -quiet
 
   package:
     name: package (${{ matrix.name }})
