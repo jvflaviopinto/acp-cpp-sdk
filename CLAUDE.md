@@ -13,6 +13,8 @@ e ela manda. Em dúvida, releia a seção que a tarefa cita antes de escrever c�
     python3 tools/check_includes.py
     clang-format --dry-run --Werror $(git ls-files '*.hpp' '*.cpp' | grep -vE '^(include/acp/schema|src/schema)/')
     python3 tools/release/changelog.py check
+    python3 tools/check_readme.py
+    cmake --preset dev -DACP_BUILD_QT=ON -DACP_BUILD_ASIO=ON "-DVCPKG_MANIFEST_FEATURES=tests;asio"
 
 Os presets usam Ninja e o toolchain do vcpkg em `$VCPKG_ROOT`. No Windows, rode de um
 Developer PowerShell do Visual Studio. Se o caminho do perfil tiver acento, aponte `TEMP`,
