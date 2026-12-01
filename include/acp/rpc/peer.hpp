@@ -135,11 +135,12 @@ public:
     }
 
     /// Requisição não tipada, para métodos de extensão iniciados por `_` (REQ-RPC-10).
-    CallHandle call_raw(std::string method, core::RawJson params,
+    CallHandle call_raw(std::string_view method, const core::RawJson& params,
                         core::Callback<void(core::Result<core::RawJson>)> done);
 
     /// Notificação não tipada (REQ-RPC-10).
-    [[nodiscard]] core::Result<void> notify_raw(std::string method, core::RawJson params);
+    [[nodiscard]] core::Result<void> notify_raw(std::string_view method,
+                                                const core::RawJson& params);
 
     /// Recebe toda requisição sem handler registrado. Sem ele, o peer responde `-32601`.
     void on_request_fallback(

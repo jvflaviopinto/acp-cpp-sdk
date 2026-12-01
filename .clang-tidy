@@ -14,7 +14,9 @@ Checks: >
   -cppcoreguidelines-avoid-const-or-ref-data-members,
   -cppcoreguidelines-non-private-member-variables-in-classes,
   -cppcoreguidelines-avoid-do-while,
-  -modernize-use-nodiscard
+  -modernize-use-nodiscard,
+  -performance-enum-size,
+  -modernize-return-braced-init-list
 # modernize-use-trailing-return-type: estilo, conflita com a seção 12.
 # bugprone-easily-swappable-parameters: ruidoso em APIs com tipos fortes (StrongId).
 # cppcoreguidelines-avoid-magic-numbers: códigos JSON-RPC e limites são literais da RFC.
@@ -24,6 +26,8 @@ Checks: >
 # non-private-member-variables-in-classes: structs agregadas são o padrão P13.
 # avoid-do-while: idiomático em laços de parsing.
 # modernize-use-nodiscard: aplicamos [[nodiscard]] pela regra REQ-CORE-1, não por heurística.
+# performance-enum-size: os enums são API normativa da RFC; mudar a base muda a API.
+# modernize-return-braced-init-list: com nlohmann::json, `Json{x}` cria um array.
 WarningsAsErrors: '*'
 HeaderFilterRegex: '(include|src|adapters)/acp/.*|src/.*'
 FormatStyle: file

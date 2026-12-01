@@ -181,7 +181,8 @@ CallHandle PeerState::call(std::string_view method, EncodeFn encode, ResultFn do
         post_failure(std::move(done), std::move(written.error()));
         return {};
     }
-    pending_.emplace(id, Pending{.method = std::string{method}, .done = std::move(done)});
+    pending_.emplace(
+        id, Pending{.method = std::string{method}, .done = std::move(done), .cancel_sent = false});
     return CallHandle{weak_from_this(), id};
 }
 
@@ -215,11 +216,20 @@ core::Result<void> PeerState::write_frame(std::string frame, TraceKind kind,
     return transport_->write(std::move(frame));
 }
 
-void PeerState::reply_error(const RequestId* id, std::int64_t code, std::optional<Json> data) {
+void PeerState::reply_error(const RequestId* id, std::int64_t code,
+                            const std::optional<Json>& data) {
     auto frame = encode_error(id, code, standard_message(code), data);
     const std::optional<RequestId> trace_id =
         id != nullptr ? std::optional<RequestId>{*id} : std::nullopt;
-    (void)write_frame(std::move(frame), TraceKind::error_response, {}, trace_id);
+    send_best_effort(std::move(frame), TraceKind::error_response, {}, trace_id);
+}
+
+void PeerState::send_best_effort(std::string frame, TraceKind kind, std::string_view method,
+                                 const std::optional<RequestId>& id) {
+    // Respostas e cancelamentos não têm a quem devolver a falha: ela vai ao Tracer.
+    if (auto written = write_frame(std::move(frame), kind, method, id); !written) {
+        trace(TraceDirection::outbound, kind, method, id, 0, written.error().message);
+    }
 }
 
 void PeerState::post_failure(ResultFn done, core::Error error) {
@@ -290,7 +300,10 @@ void PeerState::handle_request(Envelope& env, std::size_t bytes) {
     }
 
     const std::uint64_t generation = next_generation_++;
-    inflight_.emplace(id, Inflight{.generation = generation, .method = env.method});
+    inflight_.emplace(id, Inflight{.generation = generation,
+                                   .method = env.method,
+                                   .cancel_requested = false,
+                                   .on_cancel = nullptr});
     ResponderCore core{weak_from_this(), id, generation};
     const JsonValue params{std::move(env.params)};
     DecodeContext context;
@@ -543,8 +556,8 @@ void PeerState::cancel_call(std::int64_t id) {
     it->second.cancel_sent = true;
     Json params = Json::object();
     params["requestId"] = id;
-    (void)write_frame(encode_notification(cancel_request_method, params), TraceKind::notification,
-                      cancel_request_method, RequestId{id});
+    send_best_effort(encode_notification(cancel_request_method, params), TraceKind::notification,
+                     cancel_request_method, RequestId{id});
 }
 
 void PeerState::abandon_call(std::int64_t id) {
@@ -580,7 +593,7 @@ void PeerState::respond_result(const RequestId& id, std::uint64_t generation, En
     encode(result);
     const auto method = std::move(inflight_.at(id).method);
     inflight_.erase(id);
-    (void)write_frame(encode_result(id, result.json), TraceKind::response, method, id);
+    send_best_effort(encode_result(id, result.json), TraceKind::response, method, id);
 }
 
 void PeerState::respond_error(const RequestId& id, std::uint64_t generation, RpcError error) {
@@ -593,8 +606,8 @@ void PeerState::respond_error(const RequestId& id, std::uint64_t generation, Rpc
     if (error.data) {
         data = core::detail::RawJsonAccess::to_json(*error.data);
     }
-    (void)write_frame(encode_error(&id, error.code, error.message, data), TraceKind::error_response,
-                      method, id);
+    send_best_effort(encode_error(&id, error.code, error.message, data), TraceKind::error_response,
+                     method, id);
 }
 
 bool PeerState::cancel_requested(const RequestId& id, std::uint64_t generation) const {
@@ -806,7 +819,7 @@ void Peer::on_notification_erased(std::string_view method, detail::NotificationF
     state_->set_notification_handler(method, std::move(handler));
 }
 
-CallHandle Peer::call_raw(std::string method, core::RawJson params,
+CallHandle Peer::call_raw(std::string_view method, const core::RawJson& params,
                           core::Callback<void(core::Result<core::RawJson>)> done) {
     return call_erased(
         method, [&params](JsonValue& json) { assign_raw(json, params); },
@@ -820,7 +833,7 @@ CallHandle Peer::call_raw(std::string method, core::RawJson params,
         });
 }
 
-core::Result<void> Peer::notify_raw(std::string method, core::RawJson params) {
+core::Result<void> Peer::notify_raw(std::string_view method, const core::RawJson& params) {
     return notify_erased(method, [&params](JsonValue& json) { assign_raw(json, params); });
 }
 

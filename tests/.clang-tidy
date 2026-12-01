@@ -1,0 +1,21 @@
+# Testes herdam a configuração da raiz, com exceções para padrões de Catch2 e de teste.
+InheritParentConfig: true
+Checks: >
+  -bugprone-unchecked-optional-access,
+  -bugprone-unused-return-value,
+  -bugprone-chained-comparison,
+  -bugprone-exception-escape,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -cppcoreguidelines-rvalue-reference-param-not-moved,
+  -cppcoreguidelines-special-member-functions,
+  -cppcoreguidelines-pro-bounds-array-to-pointer-decay,
+  -cppcoreguidelines-pro-type-vararg,
+  -cppcoreguidelines-missing-std-forward,
+  -performance-unnecessary-value-param
+# unchecked-optional-access: o clang-tidy não entende que REQUIRE(x.has_value()) aborta o teste.
+# unused-return-value: testes descartam resultados de propósito.
+# chained-comparison, pro-bounds-array-to-pointer-decay, pro-type-vararg: expansões de Catch2.
+# exception-escape, avoid-non-const-global-variables: registro de TEST_CASE.
+# rvalue-reference-param-not-moved, missing-std-forward, unnecessary-value-param: lambdas de
+#   teste recebem parâmetros como a API os entrega e nem sempre os usam.
+# special-member-functions: tipos auxiliares locais.

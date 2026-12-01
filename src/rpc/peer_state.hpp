@@ -95,7 +95,9 @@ private:
     void handle_eof();
 
     void post_failure(ResultFn done, core::Error error);
-    void reply_error(const RequestId* id, std::int64_t code, std::optional<Json> data = {});
+    void reply_error(const RequestId* id, std::int64_t code, const std::optional<Json>& data = {});
+    void send_best_effort(std::string frame, TraceKind kind, std::string_view method,
+                          const std::optional<RequestId>& id);
     core::Result<void> write_frame(std::string frame, TraceKind kind, std::string_view method,
                                    const std::optional<RequestId>& id);
     void trace(TraceDirection direction, TraceKind kind, std::string_view method,

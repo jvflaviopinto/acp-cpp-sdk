@@ -10,7 +10,9 @@ function(acp_set_warnings target)
         endif()
     else()
         target_compile_options(${target} PRIVATE
-            -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wnon-virtual-dtor)
+            -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wnon-virtual-dtor
+            # Inicializar só alguns campos de um agregado com designadores é o padrão P13.
+            -Wno-missing-field-initializers)
         if(ACP_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)
         endif()
