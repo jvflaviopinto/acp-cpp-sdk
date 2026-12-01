@@ -88,7 +88,7 @@ private:
     };
 
     void dispatch(const std::string& frame);
-    void handle_request(Envelope& env, std::size_t bytes);
+    void handle_request(Envelope& env, const RequestId& request_id, std::size_t bytes);
     void handle_notification(Envelope& env, std::size_t bytes);
     void handle_response(Envelope& env, std::size_t bytes);
     void handle_invalid(Envelope& env, std::size_t bytes);

@@ -76,7 +76,7 @@ std::size_t MemoryLink::deliver(MemorySide from) {
     // Erro injetado no lado `to`.
     if (auto& injected = end(to).injected_error;
         injected.has_value() && end(to).events != nullptr) {
-        core::Error error = std::move(injected).value();
+        core::Error error = *injected;
         injected.reset();
         end(to).events->on_error(std::move(error));
         ++events;

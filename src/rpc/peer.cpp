@@ -255,7 +255,9 @@ void PeerState::dispatch(const std::string& frame) {
     Envelope env = parse_envelope(frame, options_.limits.max_json_depth);
     switch (env.kind) {
     case Envelope::Kind::request:
-        handle_request(env, frame.size());
+        if (env.id.has_value()) {
+            handle_request(env, *env.id, frame.size());
+        }
         break;
     case Envelope::Kind::notification:
         handle_notification(env, frame.size());
@@ -269,8 +271,8 @@ void PeerState::dispatch(const std::string& frame) {
     }
 }
 
-void PeerState::handle_request(Envelope& env, std::size_t bytes) {
-    const RequestId id = env.id.value();
+void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::size_t bytes) {
+    const RequestId id = request_id;
     trace(TraceDirection::inbound, TraceKind::request, env.method, env.id, bytes, {});
     if (env.params_invalid) {
         Json data = Json::object();
