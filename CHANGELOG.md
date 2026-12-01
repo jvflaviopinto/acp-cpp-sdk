@@ -11,6 +11,14 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 
 - `acp::rpc::Responder::dismiss()` conclui uma requisição recebida sem enviar resposta, para
   protocolos que proíbem responder depois de um cancelamento, como o MCP (ADR-0018).
+- `acp::qt::ProcessOptions::configure` recebe o `QProcess` antes de `start()`, para ajustes que o
+  SDK não cobre.
+
+### Changed
+
+- `acp::qt::ProcessTransport` encerra a árvore inteira do agente (`kill_process_tree`, ligado por
+  padrão): grupo de processos com `setsid` no Unix e Job Object no Windows. Agentes iniciados por
+  `npx` ou `cmd /c` não deixam mais filhos vivos depois do `kill()`.
 
 ## [0.1.0] - 2026-12-01
 

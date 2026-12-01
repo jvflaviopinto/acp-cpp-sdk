@@ -108,7 +108,7 @@ TEST_CASE("qt agent client reports a program that fails to start", "[qt][process
     QSignalSpy failed{&client, &acp::qt::AgentClient::failed};
     acp::qt::ProcessOptions options;
     options.program = QStringLiteral("acp-cpp-this-program-does-not-exist");
-    client.start(options);
+    client.start(std::move(options));
     REQUIRE(QTest::qWaitFor([&] { return failed.count() == 1; }, 10000));
     CHECK_FALSE(client.isInitialized());
 }
