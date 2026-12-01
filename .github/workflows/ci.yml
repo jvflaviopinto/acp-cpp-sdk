@@ -37,3 +37,13 @@ jobs:
         run: cmake --build --preset dev
       - name: Testar
         run: ctest --preset dev
+
+  format:
+    name: clang-format
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verificar formatação
+        run: |
+          clang-format-18 --version
+          git ls-files -z '*.hpp' '*.cpp' | xargs -0 -r clang-format-18 --dry-run --Werror
