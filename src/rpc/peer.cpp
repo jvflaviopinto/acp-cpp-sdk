@@ -314,7 +314,7 @@ void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::
     try {
         if (handler) {
             if (auto accepted = (*handler)(params, context, core); !accepted) {
-                core.dismiss();
+                core.release();
                 if (responder_active(id, generation)) {
                     inflight_.erase(id);
                     std::optional<Json> data;
@@ -328,7 +328,7 @@ void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::
             (*fallback)(env.method, to_raw(params), Responder<core::RawJson>{std::move(core)});
         }
     } catch (...) {
-        core.dismiss();
+        core.release();
         trace(TraceDirection::inbound, TraceKind::callback_exception, env.method, env.id, 0,
               "handler de requisição lançou exceção");
         if (responder_active(id, generation)) {
@@ -615,6 +615,16 @@ void PeerState::respond_error(const RequestId& id, std::uint64_t generation, Rpc
                      method, id);
 }
 
+void PeerState::dismiss_request(const RequestId& id, std::uint64_t generation) {
+    if (!responder_active(id, generation)) {
+        return;
+    }
+    const auto method = std::move(inflight_.at(id).method);
+    inflight_.erase(id);
+    trace(TraceDirection::outbound, TraceKind::ignored, method, id, 0,
+          "resposta descartada por Responder::dismiss");
+}
+
 bool PeerState::cancel_requested(const RequestId& id, std::uint64_t generation) const {
     if (!responder_active(id, generation)) {
         return false;
@@ -734,6 +744,20 @@ void ResponderCore::on_cancel(core::Callback<void()> fn) {
     if (auto state = state_.lock()) {
         const SerialChecker::Guard guard{state->serial()};
         state->set_on_cancel(*id_, generation_, std::move(fn));
+    }
+}
+
+void ResponderCore::dismiss() noexcept {
+    if (completed_ || !id_) {
+        return;
+    }
+    completed_ = true;
+    try {
+        if (auto state = state_.lock()) {
+            const SerialChecker::Guard guard{state->serial()};
+            state->dismiss_request(*id_, generation_);
+        }
+    } catch (...) { // NOLINT(bugprone-empty-catch): dismiss() é noexcept
     }
 }
 
