@@ -1,6 +1,6 @@
 // T1.7: fuzz do LineFramer. O primeiro byte escolhe o tamanho dos pedaços; o resto é o fluxo.
-// Invariantes: frames sem `\n`, sem `\r` final, não vazios e dentro do limite; o framer nunca
-// varre mais que o dobro da entrada.
+// Invariantes: frames sem `\n`, não vazios e dentro do limite; o framer nunca varre mais que o
+// dobro da entrada. Só um `\r` final é removido (REQ-TRN-3): `a\r\r\n` vira `a\r`.
 
 #include "acp/transport/line_framer.hpp"
 
@@ -31,8 +31,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         (void)framer.finish();
     }
     for (const auto& frame : frames) {
-        if (frame.empty() || frame.size() > max_frame || frame.find('\n') != std::string::npos
-            || frame.back() == '\r') {
+        if (frame.empty() || frame.size() > max_frame || frame.find('\n') != std::string::npos) {
             std::abort();
         }
     }

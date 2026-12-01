@@ -13,6 +13,10 @@ function(acp_set_warnings target)
             -Wall -Wextra -Wpedantic -Wshadow -Wconversion -Wnon-virtual-dtor
             # Inicializar só alguns campos de um agregado com designadores é o padrão P13.
             -Wno-missing-field-initializers)
+        if(CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+            # Falsos positivos do GCC com std::expected e std::optional em -O3.
+            target_compile_options(${target} PRIVATE -Wno-maybe-uninitialized)
+        endif()
         if(ACP_WARNINGS_AS_ERRORS)
             target_compile_options(${target} PRIVATE -Werror)
         endif()

@@ -39,7 +39,8 @@ public:
     PeerState(PeerState&&) = delete;
     PeerState& operator=(const PeerState&) = delete;
     PeerState& operator=(PeerState&&) = delete;
-    ~PeerState();
+    // Virtual só para satisfazer a análise; PeerState é final e nunca é apagado pela base.
+    virtual ~PeerState();
 
     // TransportEvents
     void on_bytes(std::span<const std::byte> chunk) override;

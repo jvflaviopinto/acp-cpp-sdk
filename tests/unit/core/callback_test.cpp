@@ -19,9 +19,9 @@ int add_one(int value) {
 }
 
 #if defined(ACP_FORCE_UNIQUE_FUNCTION)
-constexpr bool expect_fallback = true;
+[[maybe_unused]] constexpr bool expect_fallback = true;
 #else
-constexpr bool expect_fallback = false;
+[[maybe_unused]] constexpr bool expect_fallback = false;
 #endif
 
 } // namespace

@@ -48,10 +48,10 @@ public:
         if (lhs.value_.index() != rhs.value_.index()) {
             return lhs.value_.index() <=> rhs.value_.index();
         }
-        if (lhs.is_integer()) {
-            return *lhs.integer() <=> *rhs.integer();
+        if (const auto* left = std::get_if<std::int64_t>(&lhs.value_)) {
+            return *left <=> *std::get_if<std::int64_t>(&rhs.value_);
         }
-        return *lhs.string() <=> *rhs.string();
+        return *std::get_if<std::string>(&lhs.value_) <=> *std::get_if<std::string>(&rhs.value_);
     }
 
 private:

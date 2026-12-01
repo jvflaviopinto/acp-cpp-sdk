@@ -270,12 +270,13 @@ void PeerState::dispatch(const std::string& frame) {
 }
 
 void PeerState::handle_request(Envelope& env, std::size_t bytes) {
-    const RequestId id = *env.id;
+    const RequestId id = env.id.value();
     trace(TraceDirection::inbound, TraceKind::request, env.method, env.id, bytes, {});
     if (env.params_invalid) {
         Json data = Json::object();
         data["path"] = "";
-        reply_error(&id, error_code::invalid_params, std::move(data));
+        reply_error(&id, error_code::invalid_params,
+                    std::optional<Json>{std::in_place, std::move(data)});
         return;
     }
     if (inflight_.contains(id)) {
@@ -285,7 +286,8 @@ void PeerState::handle_request(Envelope& env, std::size_t bytes) {
     if (inflight_.size() >= options_.limits.max_inflight_requests) {
         Json data = Json::object();
         data["reason"] = "overloaded";
-        reply_error(&id, error_code::internal_error, std::move(data));
+        reply_error(&id, error_code::internal_error,
+                    std::optional<Json>{std::in_place, std::move(data)});
         return;
     }
     std::shared_ptr<RequestFn> handler;
@@ -314,10 +316,10 @@ void PeerState::handle_request(Envelope& env, std::size_t bytes) {
                 if (responder_active(id, generation)) {
                     inflight_.erase(id);
                     std::optional<Json> data;
-                    if (accepted.error().data) {
-                        data = core::detail::RawJsonAccess::to_json(*accepted.error().data);
+                    if (const auto& raw = accepted.error().data; raw.has_value()) {
+                        data.emplace(core::detail::RawJsonAccess::to_json(raw.value()));
                     }
-                    reply_error(&id, error_code::invalid_params, std::move(data));
+                    reply_error(&id, error_code::invalid_params, data);
                 }
             }
         } else {
@@ -407,12 +409,13 @@ void PeerState::handle_cancel_request(const Json& params) {
 }
 
 void PeerState::handle_response(Envelope& env, std::size_t bytes) {
-    if (env.null_id || !env.id || !env.id->is_integer()) {
+    const auto response_id = env.id ? env.id->integer() : std::nullopt;
+    if (env.null_id || !response_id.has_value()) {
         trace(TraceDirection::inbound, TraceKind::unknown_response, {}, env.id, bytes,
               env.null_id ? "resposta de erro com id nulo" : "id de resposta desconhecido");
         return;
     }
-    const auto it = pending_.find(*env.id->integer());
+    const auto it = pending_.find(response_id.value());
     if (it == pending_.end()) {
         trace(TraceDirection::inbound, TraceKind::unknown_response, {}, env.id, bytes,
               "resposta sem chamada pendente");
@@ -433,8 +436,8 @@ void PeerState::handle_response(Envelope& env, std::size_t bytes) {
                               .message = std::move(remote.message),
                               .code = remote.code,
                               .data = std::nullopt};
-            if (remote.data) {
-                error.data = core::detail::RawJsonAccess::from_json(*remote.data);
+            if (remote.data.has_value()) {
+                error.data = core::detail::RawJsonAccess::from_json(remote.data.value());
             }
             entry.done(core::Result<const JsonValue*>{std::unexpected(std::move(error))}, context);
         } else {
@@ -466,8 +469,8 @@ void PeerState::handle_invalid(Envelope& env, std::size_t bytes) {
     trace(TraceDirection::inbound, TraceKind::invalid_message, {}, env.id, bytes, env.reason);
     if (env.response_like) {
         // Resposta malformada para uma chamada pendente conclui a chamada; nunca é respondida.
-        if (env.id && env.id->is_integer()) {
-            if (const auto it = pending_.find(*env.id->integer()); it != pending_.end()) {
+        if (const auto bad_id = env.id ? env.id->integer() : std::nullopt; bad_id.has_value()) {
+            if (const auto it = pending_.find(bad_id.value()); it != pending_.end()) {
                 auto done = std::move(it->second.done);
                 pending_.erase(it);
                 DecodeContext context;

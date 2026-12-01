@@ -78,7 +78,9 @@ private:
     template <class Fn>
     struct Model final : Concept {
         template <class G>
-        explicit Model(G&& fn) : fn_(std::forward<G>(fn)) {}
+            requires(!std::is_same_v<std::remove_cvref_t<G>, Model>)
+        explicit Model(G&& fn) // NOLINT(bugprone-forwarding-reference-overload): restrito acima
+            : fn_(std::forward<G>(fn)) {}
 
         R invoke(Args&&... args) override {
             if constexpr (std::is_void_v<R>) {
