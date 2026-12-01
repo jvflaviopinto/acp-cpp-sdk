@@ -8,6 +8,11 @@ como integrações opcionais.
 
 A especificação do projeto é a [RFC-0001](docs/rfc/0001-acp-cpp.md).
 
+## Contribuir
+
+O fluxo de trabalho (trunk-based, Conventional Commits, SemVer e publicação de versões) está em
+[CONTRIBUTING.md](CONTRIBUTING.md). As mudanças de cada versão estão no [CHANGELOG.md](CHANGELOG.md).
+
 ## Licença
 
 [Apache-2.0](LICENSE).
