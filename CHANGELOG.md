@@ -7,6 +7,8 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
 ### Added
 
 - `acp::rpc::Responder::dismiss()` conclui uma requisição recebida sem enviar resposta, para
@@ -62,5 +64,6 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
   do Asio; `ProcessTransport` com Boost.Process v2 (`ACP_ASIO_USE_BOOST`).
 - Pacote CMake com os componentes `qt` e `asio` e suas dependências.
 
-[Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/jvflaviopinto/acp-cpp-sdk/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/jvflaviopinto/acp-cpp-sdk/releases/tag/v0.1.0
