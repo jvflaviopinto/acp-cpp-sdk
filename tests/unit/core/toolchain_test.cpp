@@ -9,7 +9,7 @@
 #include <version>
 
 #if !defined(__cpp_lib_expected) || __cpp_lib_expected < 202202L
-#error "std::expected (C++23) é obrigatório; o compilador ou a biblioteca padrão está abaixo do mínimo"
+#error "std::expected (C++23) é obrigatório; compilador ou biblioteca padrão abaixo do mínimo"
 #endif
 
 TEST_CASE("std::expected is available", "[core][toolchain]") {
