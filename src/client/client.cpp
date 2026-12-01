@@ -363,6 +363,12 @@ Connector::~Connector() {
     }
 }
 
+void Connector::close() noexcept {
+    if (state_) {
+        state_->peer->close();
+    }
+}
+
 const schema::ClientCapabilities& Connector::capabilities() const noexcept {
     return state_->capabilities;
 }

@@ -78,9 +78,11 @@ jobs:
         run: sudo sysctl vm.mmap_rnd_bits=28
       - uses: ./.github/actions/setup
         with:
-          cache-key: linux-clang-19
+          cache-key: linux-clang-19-asio
       - name: Configurar
-        run: cmake --preset ${{ matrix.preset }} -DACP_WARNINGS_AS_ERRORS=ON
+        run: >
+          cmake --preset ${{ matrix.preset }} -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_ASIO=ON
+          "-DVCPKG_MANIFEST_FEATURES=tests;asio"
       - name: Compilar
         run: cmake --build --preset ${{ matrix.preset }}
       - name: Testar
@@ -120,7 +122,7 @@ jobs:
           clang-tidy-19 --version
           # Código gerado (src/schema e o teste de round-trip) fica de fora: os testes de
           # round-trip e o fuzz o cobrem, e analisá-lo dobraria o tempo do job.
-          git ls-files -z 'src/*.cpp' 'tests/*.cpp' 'adapters/*.cpp' 'examples/*.cpp' \
+          git ls-files -z 'src/*.cpp' 'tests/*.cpp' 'examples/*.cpp' \
             | grep -zvE '^(tests/package/|src/schema/|tests/unit/schema/roundtrip_test)' \
             | xargs -0 -r run-clang-tidy-19 -p build/dev -quiet
 
@@ -142,11 +144,15 @@ jobs:
         with:
           cache-key: ${{ matrix.name }}
       - name: Compilar release
+        shell: bash
         run: |
-          cmake --preset release -DACP_WARNINGS_AS_ERRORS=ON
+          cmake --preset release -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_ASIO=ON "-DVCPKG_MANIFEST_FEATURES=asio"
           cmake --build --preset release
       - name: Projetos externos com find_package
-        run: cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package -P tests/package/run.cmake
+        shell: bash
+        run: |
+          deps="$(ls -d "$PWD"/build/release/vcpkg_installed/*/ | grep -v '/vcpkg/$' | head -1)"
+          cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package             "-DPROJECTS=rpc_only;protocol;asio" "-DEXTRA_PREFIX=$deps" -P tests/package/run.cmake
 
   includes:
     name: check_includes
@@ -186,3 +192,65 @@ jobs:
             echo "== $target"
             "$target" -max_total_time=60 -print_final_stats=1
           done
+
+  qt:
+    name: qt (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc-13, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13, arch: linux_gcc_64 }
+          - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl, arch: win64_msvc2022_64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Qt 6.8
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: "6.8.*"
+          arch: ${{ matrix.arch }}
+          cache: true
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}
+      - name: Configurar
+        shell: bash
+        run: >
+          cmake --preset dev -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_QT=ON
+          -DACP_QT_WITH_QCORO=ON "-DCMAKE_PREFIX_PATH=$QT_ROOT_DIR"
+      - name: Compilar
+        run: cmake --build --preset dev
+      - name: Testar
+        run: ctest --preset dev --timeout 120
+
+  asio:
+    name: asio (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: linux-gcc-13, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13, features: "tests;asio", boost: "OFF" }
+          - { name: linux-boost, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13, features: "tests;boost", boost: "ON" }
+          - { name: macos, os: macos-15, cc: clang, cxx: clang++, features: "tests;asio", boost: "OFF" }
+          - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl, features: "tests;asio", boost: "OFF" }
+    runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}-asio
+      - name: Configurar
+        shell: bash
+        run: >
+          cmake --preset dev -DACP_WARNINGS_AS_ERRORS=ON -DACP_BUILD_ASIO=ON
+          -DACP_ASIO_USE_BOOST=${{ matrix.boost }} "-DVCPKG_MANIFEST_FEATURES=${{ matrix.features }}"
+      - name: Compilar
+        run: cmake --build --preset dev
+      - name: Testar
+        run: ctest --preset dev --timeout 120

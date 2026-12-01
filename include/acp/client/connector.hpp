@@ -33,6 +33,9 @@ public:
     void initialize(schema::Implementation client_info,
                     core::Callback<void(core::Result<Connection>)> done);
 
+    /// Fecha o transporte; um `initialize` pendente conclui com `closed`. Idempotente.
+    void close() noexcept;
+
 private:
     std::shared_ptr<detail::ClientState> state_;
     bool started_ = false;

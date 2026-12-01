@@ -1,0 +1,200 @@
+// AT-19: cliente e echo_agent sobre sockets TCP de loopback, com use_awaitable, use_future,
+// callbacks e cancelamento pelo slot do Asio (REQ-ASIO-1 a 6).
+
+#include "acp/asio/config.hpp"
+#include "acp/asio/operations.hpp"
+#include "acp/asio/stream_transport.hpp"
+#include "acp/content.hpp"
+
+#include "echo_agent/echo_agent.hpp"
+#include <catch2/catch_test_macros.hpp>
+
+#include <chrono>
+#include <future>
+#include <memory>
+#include <optional>
+#include <string>
+#include <utility>
+#include <variant>
+
+namespace net = acp::asio::net;
+namespace schema = acp::schema;
+using acp::core::Result;
+using tcp = net::ip::tcp;
+using SocketTransport = acp::asio::BasicStreamTransport<tcp::socket>;
+
+namespace {
+
+struct Fixture {
+    Fixture() : client_strand(net::make_strand(io)), agent_strand(net::make_strand(io)) {
+        tcp::acceptor acceptor{io, tcp::endpoint{net::ip::address_v4::loopback(), 0}};
+        tcp::socket client_socket{io};
+        client_socket.connect(acceptor.local_endpoint());
+        tcp::socket agent_socket = acceptor.accept();
+
+        agent.emplace(acp::examples::make_echo_agent(
+            std::make_unique<SocketTransport>(agent_strand, std::move(agent_socket)),
+            acp::asio::make_executor(agent_strand)));
+        net::post(agent_strand, [this] { agent->start(); });
+
+        acp::client::Options options;
+        options.executor = acp::asio::make_executor(client_strand);
+        connector.emplace(
+            std::make_unique<SocketTransport>(client_strand, std::move(client_socket)),
+            acp::client::Handlers{}, std::move(options));
+    }
+
+    net::io_context io;
+    acp::asio::Strand client_strand;
+    acp::asio::Strand agent_strand;
+    std::optional<acp::agent::Connector> agent;
+    std::optional<acp::client::Connector> connector;
+};
+
+net::awaitable<void> full_flow(Fixture& f, std::optional<schema::StopReason>& stop,
+                               std::string& reply) {
+    auto connection = co_await acp::asio::async_initialize(
+        f.client_strand, *f.connector, schema::Implementation{.name = "asio", .version = "1"},
+        net::use_awaitable);
+    REQUIRE(connection.has_value());
+    schema::NewSessionRequest request{};
+    request.cwd = "/";
+    auto session = co_await acp::asio::async_new_session(f.client_strand, *connection, request,
+                                                         net::use_awaitable);
+    REQUIRE(session.has_value());
+    auto response = co_await acp::asio::async_prompt(f.client_strand, *session,
+                                                     {acp::text("hello asio")}, net::use_awaitable);
+    REQUIRE(response.has_value());
+    stop = response->stop_reason;
+    for (const auto& entry : session->state().timeline) {
+        if (const auto* message = std::get_if<acp::client::MessageEntry>(&entry.item)) {
+            reply += std::get<schema::TextContent>(message->content.at(0)).text;
+        }
+    }
+    connection->close();
+}
+
+} // namespace
+
+TEST_CASE("asio: full flow with use_awaitable", "[asio]") {
+    Fixture f;
+    std::optional<schema::StopReason> stop;
+    std::string reply;
+    net::co_spawn(f.io, full_flow(f, stop, reply), [](const std::exception_ptr& error) {
+        if (error) {
+            std::rethrow_exception(error);
+        }
+    });
+    f.io.run_for(std::chrono::seconds{10});
+    CHECK(stop == schema::StopReason::end_turn);
+    CHECK(reply == "hello asio");
+}
+
+TEST_CASE("asio: use_future and callbacks", "[asio]") {
+    Fixture f;
+    auto connection_future = acp::asio::async_initialize(
+        f.client_strand, *f.connector, schema::Implementation{.name = "asio", .version = "1"},
+        net::use_future);
+    while (connection_future.wait_for(std::chrono::seconds{0}) != std::future_status::ready) {
+        if (f.io.run_one_for(std::chrono::seconds{5}) == 0) {
+            break;
+        }
+    }
+    auto connection = connection_future.get();
+    REQUIRE(connection.has_value());
+
+    std::optional<Result<acp::client::Session>> session;
+    schema::NewSessionRequest request{};
+    request.cwd = "/";
+    acp::asio::async_new_session(
+        f.client_strand, *connection, request,
+        [&](Result<acp::client::Session> result) { session = std::move(result); });
+    while (!session && f.io.run_one_for(std::chrono::seconds{5}) != 0) {
+    }
+    REQUIRE(session.has_value());
+    CHECK((*session)->id().value() == "session-1");
+    connection->close();
+    f.io.run_for(std::chrono::milliseconds{200});
+}
+
+TEST_CASE("asio: cancellation slot cancels the prompt turn", "[asio][cancel]") {
+    Fixture f;
+    std::optional<acp::client::Connection> connection;
+    std::optional<acp::client::Session> session;
+    acp::asio::async_initialize(
+        f.client_strand, *f.connector, schema::Implementation{.name = "asio", .version = "1"},
+        [&](Result<acp::client::Connection> r) { connection.emplace(std::move(*r)); });
+    while (!connection && f.io.run_one_for(std::chrono::seconds{5}) != 0) {
+    }
+    REQUIRE(connection.has_value());
+    schema::NewSessionRequest request{};
+    request.cwd = "/";
+    acp::asio::async_new_session(
+        f.client_strand, *connection, request,
+        [&](Result<acp::client::Session> r) { session.emplace(std::move(*r)); });
+    while (!session && f.io.run_one_for(std::chrono::seconds{5}) != 0) {
+    }
+    REQUIRE(session.has_value());
+
+    net::cancellation_signal signal;
+    std::optional<schema::StopReason> stop;
+    acp::asio::async_prompt(
+        f.client_strand, *session, {acp::text("/wait")},
+        net::bind_cancellation_slot(signal.slot(), [&](Result<schema::PromptResponse> r) {
+            REQUIRE(r.has_value());
+            stop = r->stop_reason;
+        }));
+    f.io.run_for(std::chrono::milliseconds{300});
+    CHECK_FALSE(stop.has_value());
+    signal.emit(net::cancellation_type::terminal);
+    while (!stop && f.io.run_one_for(std::chrono::seconds{5}) != 0) {
+    }
+    CHECK(stop == schema::StopReason::cancelled);
+    connection->close();
+    f.io.run_for(std::chrono::milliseconds{200});
+}
+
+TEST_CASE("asio: stream transport reports exact queued bytes", "[asio][transport]") {
+    net::io_context io;
+    auto strand = net::make_strand(io);
+    tcp::acceptor acceptor{io, tcp::endpoint{net::ip::address_v4::loopback(), 0}};
+    tcp::socket a{io};
+    a.connect(acceptor.local_endpoint());
+    tcp::socket b = acceptor.accept();
+    SocketTransport transport{strand, std::move(a)};
+    REQUIRE(transport.write("hello\n").has_value());
+    REQUIRE(transport.write("world\n").has_value());
+    CHECK(transport.queued_bytes() == 12);
+    io.run_for(std::chrono::milliseconds{200});
+    CHECK(transport.queued_bytes() == 0);
+    transport.close();
+    CHECK(transport.write("x").error().kind == acp::core::ErrorKind::closed);
+}
+
+#if defined(ACP_ASIO_USE_BOOST) && defined(ACP_ECHO_AGENT)
+#include "acp/asio/process_transport.hpp"
+
+TEST_CASE("asio: process transport runs echo_agent with Boost.Process", "[asio][process]") {
+    net::io_context io;
+    auto strand = net::make_strand(io);
+    acp::asio::ProcessOptions process;
+    process.program = ACP_ECHO_AGENT;
+    process.grace = std::chrono::milliseconds{300};
+    acp::client::Options options;
+    options.executor = acp::asio::make_executor(strand);
+    acp::client::Connector connector{
+        std::make_unique<acp::asio::ProcessTransport>(strand, std::move(process)),
+        acp::client::Handlers{}, std::move(options)};
+    std::optional<Result<acp::client::Connection>> connection;
+    acp::asio::async_initialize(
+        strand, connector, schema::Implementation{.name = "asio", .version = "1"},
+        [&](Result<acp::client::Connection> r) { connection = std::move(r); });
+    while (!connection && io.run_one_for(std::chrono::seconds{10}) != 0) {
+    }
+    REQUIRE(connection.has_value());
+    REQUIRE(connection->has_value());
+    CHECK((*connection)->agent_info()->name == "acp-cpp-echo-agent");
+    (*connection)->close();
+    io.run_for(std::chrono::seconds{1});
+}
+#endif

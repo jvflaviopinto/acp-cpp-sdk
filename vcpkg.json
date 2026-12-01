@@ -30,12 +30,16 @@
       ]
     },
     "asio": {
-      "description": "Adaptador acp::asio (Asio standalone 1.28+)",
+      "description": "Adaptador acp::asio com Asio standalone (1.28+)",
       "dependencies": [
-        {
-          "name": "asio",
-          "version>=": "1.28.0"
-        }
+        "asio"
+      ]
+    },
+    "boost": {
+      "description": "Adaptador acp::asio com Boost.Asio e ProcessTransport (Boost.Process v2)",
+      "dependencies": [
+        "boost-asio",
+        "boost-process"
       ]
     }
   }

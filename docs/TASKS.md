@@ -64,20 +64,20 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 
 ## M6 Qt
 
-- [ ] **T6.1** Executor Qt e `ProcessTransport` _(depende de T2.4)_. Pronto quando: REQ-QT-2 a 4.
-- [ ] **T6.2** Fachada `AgentClient` com sinais e objeto de contexto _(depende de T6.1, T4.4)_. Pronto quando: REQ-QT-5 e 6.
-- [ ] **T6.3** `SessionModel` com coalescência _(depende de T6.2, T4.6)_. Pronto quando: AT-18.
-- [ ] **T6.4** Exemplo `qt_chat` e opção de QCoro _(depende de T6.3)_. Pronto quando: Exemplo conversa com `echo_agent`.
+- [x] **T6.1** Executor Qt e `ProcessTransport` _(depende de T2.4)_. Pronto quando: REQ-QT-2 a 4.
+- [x] **T6.2** Fachada `AgentClient` com sinais e objeto de contexto _(depende de T6.1, T4.4)_. Pronto quando: REQ-QT-5 e 6.
+- [x] **T6.3** `SessionModel` com coalescência _(depende de T6.2, T4.6)_. Pronto quando: AT-18.
+- [x] **T6.4** Exemplo `qt_chat` e opção de QCoro _(depende de T6.3)_. Pronto quando: Exemplo conversa com `echo_agent`.
 
 ## M7 Asio
 
-- [ ] **T7.1** Executor por strand e `StreamTransport` _(depende de T2.4)_. Pronto quando: REQ-ASIO-2 e 4.
-- [ ] **T7.2** Completion tokens para conexão e sessão _(depende de T7.1, T4.4)_. Pronto quando: AT-19.
-- [ ] **T7.3** `ProcessTransport` com Boost.Process v2 _(depende de T7.1)_. Pronto quando: REQ-ASIO-5.
+- [x] **T7.1** Executor por strand e `StreamTransport` _(depende de T2.4)_. Pronto quando: REQ-ASIO-2 e 4.
+- [x] **T7.2** Completion tokens para conexão e sessão _(depende de T7.1, T4.4)_. Pronto quando: AT-19.
+- [x] **T7.3** `ProcessTransport` com Boost.Process v2 _(depende de T7.1)_. Pronto quando: REQ-ASIO-5.
 
 ## M8 Versão 0.1
 
-- [ ] **T8.1** Pacote por componentes e testes de pacote completos _(depende de M5)_. Pronto quando: AT-1 e AT-2.
+- [x] **T8.1** Pacote por componentes e testes de pacote completos _(depende de M5)_. Pronto quando: AT-1 e AT-2.
 - [ ] **T8.2** README, documentação da API pública e revisão dos exemplos _(depende de M5)_. Pronto quando: Exemplos do README compilam no CI.
 - [ ] **T8.3** Fuzz prolongado e TSan nos adaptadores _(depende de M6, M7)_. Pronto quando: AT-15 e AT-20.
 - [ ] **T8.4** Fechar a matriz de requisitos e testes, e marcar a versão _(depende de T8.1 a T8.3)_. Pronto quando: Todo REQ tem AT verde; tag `v0.1.0`.

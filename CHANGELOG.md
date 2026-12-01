@@ -39,5 +39,12 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
   `initialize`, `-32002` para sessão desconhecida e resposta `cancelled` depois do cancelamento.
 - Helpers de conteúdo (`acp::text`, `acp::image`, ...), `<acp/acp.hpp>` e os exemplos
   `minimal_client` e `echo_agent`.
+- `acp::qt`: executor Qt, `ProcessTransport` com encerramento sem bloqueio, fachada `AgentClient`
+  com `PermissionRequest`, `SessionModel` com coalescência de sinais e `co_await` opcional
+  (`ACP_QT_WITH_QCORO`).
+- `acp::asio`: executor por strand, `BasicStreamTransport`, operações com completion tokens
+  (`async_initialize`, `async_new_session`, `async_prompt`, `async_call`) e cancelamento pelo slot
+  do Asio; `ProcessTransport` com Boost.Process v2 (`ACP_ASIO_USE_BOOST`).
+- Pacote CMake com os componentes `qt` e `asio` e suas dependências.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main
