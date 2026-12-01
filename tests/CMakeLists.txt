@@ -18,6 +18,8 @@ function(acp_add_unit_test area)
 endfunction()
 
 acp_add_unit_test(core
-    SOURCES unit/core/version_test.cpp
+    SOURCES
+        unit/core/toolchain_test.cpp
+        unit/core/version_test.cpp
     LIBRARIES acp::rpc
 )

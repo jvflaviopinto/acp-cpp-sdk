@@ -16,7 +16,7 @@ runs:
     - name: Instalar Ninja (macOS)
       if: runner.os == 'macOS'
       shell: bash
-      run: brew install ninja
+      run: brew list ninja >/dev/null 2>&1 || brew install ninja
     - name: Instalar Ninja (Windows)
       if: runner.os == 'Windows'
       shell: bash
@@ -31,9 +31,15 @@ runs:
         baseline="$(python3 -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])" 2>/dev/null \
                     || python -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])")"
         root="$RUNNER_TEMP/vcpkg"
-        git clone -q https://github.com/microsoft/vcpkg "$root"
+        # Downloads do GitHub falham de vez em quando; três tentativas com espera crescente.
+        retry() { for i in 1 2 3; do "$@" && return 0; echo "tentativa $i falhou: $*"; sleep $((i * 10)); done; return 1; }
+        retry git clone -q https://github.com/microsoft/vcpkg "$root"
         git -C "$root" checkout -q "$baseline"
-        if [[ "$RUNNER_OS" == "Windows" ]]; then "$root/bootstrap-vcpkg.bat" -disableMetrics; else "$root/bootstrap-vcpkg.sh" -disableMetrics; fi
+        if [[ "$RUNNER_OS" == "Windows" ]]; then
+          retry "$root/bootstrap-vcpkg.bat" -disableMetrics
+        else
+          retry "$root/bootstrap-vcpkg.sh" -disableMetrics
+        fi
         echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
         echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-cache" >> "$GITHUB_ENV"
         mkdir -p "$RUNNER_TEMP/vcpkg-cache"
