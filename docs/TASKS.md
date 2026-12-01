@@ -12,13 +12,13 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 
 ## M1 Tipos e framing
 
-- [ ] **T1.1** `Result`, `Error` e `ErrorKind` _(depende de T0.2)_. Pronto quando: Testes unitários; REQ-CORE-1.
-- [ ] **T1.2** `Callback` com fallback `UniqueFunction`, e `Executor` _(depende de T0.2)_. Pronto quando: Testes passam com o fallback forçado por macro; REQ-CORE-2.
-- [ ] **T1.3** `RawJson` e `src/core/json_impl.hpp`, com limite de profundidade _(depende de T1.1)_. Pronto quando: REQ-CORE-3; `check_includes.py` verde.
-- [ ] **T1.4** `StrongId`, `ExtensibleEnum` e `Limits` _(depende de T1.1)_. Pronto quando: REQ-CORE-4 a 6.
-- [ ] **T1.5** `LineFramer` _(depende de T1.1)_. Pronto quando: AT-3.
-- [ ] **T1.6** `Transport`, `MemoryTransport` com `pump()`, executor de teste e scripted\_peer _(depende de T1.2)_. Pronto quando: REQ-TRN-1, 2 e 10.
-- [ ] **T1.7** Alvo de fuzz do framer _(depende de T1.5)_. Pronto quando: 60 s sem falha.
+- [x] **T1.1** `Result`, `Error` e `ErrorKind` _(depende de T0.2)_. Pronto quando: Testes unitários; REQ-CORE-1.
+- [x] **T1.2** `Callback` com fallback `UniqueFunction`, e `Executor` _(depende de T0.2)_. Pronto quando: Testes passam com o fallback forçado por macro; REQ-CORE-2.
+- [x] **T1.3** `RawJson` e `src/core/json_impl.hpp`, com limite de profundidade _(depende de T1.1)_. Pronto quando: REQ-CORE-3; `check_includes.py` verde.
+- [x] **T1.4** `StrongId`, `ExtensibleEnum` e `Limits` _(depende de T1.1)_. Pronto quando: REQ-CORE-4 a 6.
+- [x] **T1.5** `LineFramer` _(depende de T1.1)_. Pronto quando: AT-3.
+- [x] **T1.6** `Transport`, `MemoryTransport` com `pump()`, executor de teste e scripted\_peer _(depende de T1.2)_. Pronto quando: REQ-TRN-1, 2 e 10.
+- [x] **T1.7** Alvo de fuzz do framer _(depende de T1.5)_. Pronto quando: 60 s sem falha.
 
 ## M2 Peer
 

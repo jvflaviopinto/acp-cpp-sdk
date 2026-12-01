@@ -144,3 +144,32 @@ jobs:
           cmake --build --preset release
       - name: Projetos externos com find_package
         run: cmake -DBUILD_DIR=build/release -DWORK_DIR=build/package -P tests/package/run.cmake
+
+  includes:
+    name: check_includes
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/check_includes.py
+
+  fuzz:
+    name: fuzz (linux-clang-19)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Clang 19
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq clang-19 libclang-rt-19-dev
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: linux-clang-19-fuzz
+      - name: Compilar
+        run: |
+          cmake --preset fuzz -DCMAKE_CXX_COMPILER=clang++-19 -DACP_WARNINGS_AS_ERRORS=ON
+          cmake --build --preset fuzz
+      - name: 60 s por alvo
+        run: |
+          for target in build/fuzz/tests/fuzz/fuzz_*; do
+            [[ -x "$target" ]] || continue
+            echo "== $target"
+            "$target" -max_total_time=60 -print_final_stats=1
+          done
