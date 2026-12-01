@@ -254,3 +254,36 @@ jobs:
         run: cmake --build --preset dev
       - name: Testar
         run: ctest --preset dev --timeout 120
+
+  # AT-16 (T5.5): acp-tck contra o echo_agent. Não bloqueia o merge enquanto o TCK for
+  # experimental (seção 9); o relatório fica anexado ao job.
+  tck:
+    name: acp-tck (echo_agent)
+    runs-on: ubuntu-24.04
+    continue-on-error: true
+    env:
+      CC: gcc-13
+      CXX: g++-13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: linux-gcc-13
+      - name: Compilar echo_agent
+        run: |
+          cmake --preset dev
+          cmake --build --preset dev --target echo_agent
+      - uses: astral-sh/setup-uv@v6
+      - name: Rodar acp-tck v0.5.0
+        run: |
+          mkdir -p "$RUNNER_TEMP/tck-wd"
+          uvx --from git+https://github.com/agentclientprotocol/acp-tck@v0.5.0 acp-tck \
+            --report-json tck-report.json --agent-cwd "$RUNNER_TEMP/tck-wd" \
+            -- "$PWD/build/dev/examples/echo_agent"
+      - name: Anexar relatório
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: acp-tck-report
+          path: tck-report.json
+          if-no-files-found: warn
