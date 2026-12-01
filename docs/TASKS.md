@@ -46,20 +46,20 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 
 ## M4 Cliente
 
-- [ ] **T4.1** `Connector` e `initialize`: negociação e capabilities por registro _(depende de T3.6, T2.4)_. Pronto quando: AT-13, parte de versão e capabilities.
-- [ ] **T4.2** `Connection`: autenticação, ciclo de sessões e gates _(depende de T4.1)_. Pronto quando: AT-13, parte de gates de capability.
-- [ ] **T4.3** `Session`, roteamento de updates e `PromptHandle` com um turno ativo _(depende de T4.2)_. Pronto quando: REQ-ACP-4, 5 e 7.
-- [ ] **T4.4** `PermissionResponder` e cancelamento do v1 _(depende de T4.3)_. Pronto quando: REQ-ACP-6, 8 e 9 contra `scripted_peer`.
-- [ ] **T4.5** Handlers de arquivo, terminal e elicitation _(depende de T4.1)_. Pronto quando: Repasse tipado testado; REQ-ACP-10.
-- [ ] **T4.6** `SessionState` e reducer _(depende de T3.5)_. Pronto quando: AT-14.
-- [ ] **T4.7** Helpers de conteúdo, `acp.hpp` e exemplo `minimal_client` _(depende de T4.3)_. Pronto quando: Exemplo compila e conversa com `scripted_peer`.
+- [x] **T4.1** `Connector` e `initialize`: negociação e capabilities por registro _(depende de T3.6, T2.4)_. Pronto quando: AT-13, parte de versão e capabilities.
+- [x] **T4.2** `Connection`: autenticação, ciclo de sessões e gates _(depende de T4.1)_. Pronto quando: AT-13, parte de gates de capability.
+- [x] **T4.3** `Session`, roteamento de updates e `PromptHandle` com um turno ativo _(depende de T4.2)_. Pronto quando: REQ-ACP-4, 5 e 7.
+- [x] **T4.4** `PermissionResponder` e cancelamento do v1 _(depende de T4.3)_. Pronto quando: REQ-ACP-6, 8 e 9 contra `scripted_peer`.
+- [x] **T4.5** Handlers de arquivo, terminal e elicitation _(depende de T4.1)_. Pronto quando: Repasse tipado testado; REQ-ACP-10.
+- [x] **T4.6** `SessionState` e reducer _(depende de T3.5)_. Pronto quando: AT-14.
+- [x] **T4.7** Helpers de conteúdo, `acp.hpp` e exemplo `minimal_client` _(depende de T4.3)_. Pronto quando: Exemplo compila e conversa com `scripted_peer`.
 
 ## M5 Agente
 
-- [ ] **T5.1** `agent::Connector`, `Handlers` e guarda antes de `initialize` _(depende de T3.6, T2.4)_. Pronto quando: REQ-ACP-12 e 15; AT-13 completo.
-- [ ] **T5.2** `PromptContext`: updates, pedido de permissão e cancelamento _(depende de T5.1)_. Pronto quando: REQ-ACP-13 e 14.
-- [ ] **T5.3** Exemplo `echo_agent` e loopback completo _(depende de T5.2, T4.4)_. Pronto quando: AT-11 e AT-12.
-- [ ] **T5.4** `scripted_peer`: sessões gravadas de um agente real, sanitizadas _(depende de T5.3)_. Pronto quando: AT-17.
+- [x] **T5.1** `agent::Connector`, `Handlers` e guarda antes de `initialize` _(depende de T3.6, T2.4)_. Pronto quando: REQ-ACP-12 e 15; AT-13 completo.
+- [x] **T5.2** `PromptContext`: updates, pedido de permissão e cancelamento _(depende de T5.1)_. Pronto quando: REQ-ACP-13 e 14.
+- [x] **T5.3** Exemplo `echo_agent` e loopback completo _(depende de T5.2, T4.4)_. Pronto quando: AT-11 e AT-12.
+- [x] **T5.4** `scripted_peer`: sessões gravadas de um agente real, sanitizadas _(depende de T5.3)_. Pronto quando: AT-17.
 - [ ] **T5.5** Job do `acp-tck` contra `echo_agent` _(depende de T5.3)_. Pronto quando: AT-16, com relatório anexado.
 
 ## M6 Qt

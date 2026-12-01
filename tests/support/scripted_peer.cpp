@@ -90,7 +90,8 @@ core::Result<std::vector<ScriptLine>> parse_script(std::string_view text) {
                                         + ": prefixo deve ser > ou <");
         }
         const auto body = trim(line.substr(1));
-        if (Json::parse(body, nullptr, false).is_discarded()) {
+        // Linhas enviadas podem ser texto cru, como o log que agentes reais escrevem em stdout.
+        if (line.front() == '<' && Json::parse(body, nullptr, false).is_discarded()) {
             return core::make_error(core::ErrorKind::invalid_message,
                                     "linha " + std::to_string(number) + ": JSON inválido");
         }

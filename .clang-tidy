@@ -36,3 +36,6 @@ CheckOptions:
     value: true
   - key: performance-unnecessary-value-param.AllowedTypes
     value: 'Callback;UniqueFunction'
+  # `(void)` em um Result descartado é intencional e visível na revisão.
+  - key: bugprone-unused-return-value.AllowCastToVoid
+    value: true

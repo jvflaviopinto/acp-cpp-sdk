@@ -19,13 +19,14 @@ enum class TraceKind {
     notification,
     response,
     error_response,
-    invalid_message,   ///< Envelope inválido recebido.
-    stray_line,        ///< Linha que não é JSON (REQ-TRN-8).
-    unknown_response,  ///< Resposta com ID desconhecido ou nulo (seção 5.3).
-    ignored,           ///< Notificação sem handler ou cancelamento de ID desconhecido.
-    decode_warning,    ///< Tolerância `x-deserialize-*` aplicada.
-    decode_error,      ///< Notificação ou resultado que não decodifica.
-    callback_exception ///< Handler ou callback lançou exceção (REQ-RPC-7).
+    invalid_message,    ///< Envelope inválido recebido.
+    stray_line,         ///< Linha que não é JSON (REQ-TRN-8).
+    unknown_response,   ///< Resposta com ID desconhecido ou nulo (seção 5.3).
+    ignored,            ///< Notificação sem handler ou cancelamento de ID desconhecido.
+    decode_warning,     ///< Tolerância `x-deserialize-*` aplicada.
+    decode_error,       ///< Notificação ou resultado que não decodifica.
+    callback_exception, ///< Handler ou callback lançou exceção (REQ-RPC-7).
+    protocol_note       ///< Observação da camada ACP, como update depois do fim do turno.
 };
 
 /// Um evento observado. Os `string_view` só valem durante a chamada ao `Tracer`.

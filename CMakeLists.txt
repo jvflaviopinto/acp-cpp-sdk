@@ -46,6 +46,9 @@ acp_set_sanitizers(acp_rpc)
 
 # acp::protocol: tipos e codecs ACP, cliente e agente. Depende de acp::rpc (seção 4).
 add_library(acp_protocol STATIC
+    src/agent/agent.cpp
+    src/client/client.cpp
+    src/client/reducer.cpp
     src/schema/codecs_1.cpp
     src/schema/codecs_2.cpp
     src/schema/codecs_3.cpp

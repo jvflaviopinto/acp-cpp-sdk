@@ -85,3 +85,25 @@ acp_add_unit_test(schema
 if(MSVC)
     target_compile_options(acp_unit_schema PRIVATE /bigobj)
 endif()
+
+acp_add_unit_test(client
+    SOURCES
+        unit/client/client_test.cpp
+        unit/client/reducer_test.cpp
+    LIBRARIES acp::protocol acp_test_support
+)
+
+acp_add_unit_test(agent
+    SOURCES unit/agent/agent_test.cpp
+    LIBRARIES acp::protocol acp_test_support
+)
+
+# AT-11, AT-12 e AT-17: loopback e sessão gravada.
+acp_add_unit_test(integration
+    SOURCES
+        conformance/scripted_session_test.cpp
+        integration/loopback_test.cpp
+    LIBRARIES acp::protocol acp_test_support
+)
+target_compile_definitions(acp_unit_integration
+    PRIVATE ACP_FIXTURES_DIR="${CMAKE_CURRENT_SOURCE_DIR}/conformance/fixtures")

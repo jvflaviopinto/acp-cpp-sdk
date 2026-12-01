@@ -31,5 +31,13 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 - `acp::schema`: tipos, codecs e descritores dos 25 métodos do ACP v1 gerados de `schema/v1`
   (commit `927e318`, crate 1.22.0) por `tools/codegen/generate.py`, com as anotações
   `x-deserialize-*` e alternativas `Unknown` em `SessionUpdate`, `ContentBlock` e `ToolCallContent`.
+- `acp::client`: `Connector`/`Connection`/`Session`/`PromptHandle` com negociação de versão,
+  capabilities derivadas dos handlers, gates de capability, roteamento de updates por sessão, um
+  turno ativo por sessão, `PermissionResponder` e o cancelamento do v1; `SessionState` e reducer
+  puro.
+- `acp::agent`: `Connector`, `Handlers`, `Reply` e `PromptContext`, com guarda antes de
+  `initialize`, `-32002` para sessão desconhecida e resposta `cancelled` depois do cancelamento.
+- Helpers de conteúdo (`acp::text`, `acp::image`, ...), `<acp/acp.hpp>` e os exemplos
+  `minimal_client` e `echo_agent`.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main
