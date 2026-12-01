@@ -14,5 +14,7 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 - Esqueleto CMake com os alvos `acp::rpc` e `acp::protocol`, presets `dev`, `asan`, `tsan`,
   `release` e `fuzz`, e as opções `ACP_*` da seção 9 da RFC.
 - `acp::core::library_version()` devolve a versão SemVer da biblioteca linkada.
+- `vcpkg.json` com as features `tests`, `qt` e `asio`, e testes Catch2 v3 registrados no `ctest`
+  pelos presets `dev`, `asan` e `tsan`.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main
