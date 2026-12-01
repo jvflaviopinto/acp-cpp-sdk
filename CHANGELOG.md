@@ -11,5 +11,8 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 
 - Fluxo de contribuição: trunk-based development simplificado, Conventional Commits, changelog
   e publicação de versões por tag e GitHub Release.
+- Esqueleto CMake com os alvos `acp::rpc` e `acp::protocol`, presets `dev`, `asan`, `tsan`,
+  `release` e `fuzz`, e as opções `ACP_*` da seção 9 da RFC.
+- `acp::core::library_version()` devolve a versão SemVer da biblioteca linkada.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main
