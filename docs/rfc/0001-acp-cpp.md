@@ -608,7 +608,7 @@ C++23 é a base, os arquivos gerados são versionados e compilar uma release nã
 
 | ID | Requisito |
 | --- | --- |
-| REQ-BLD-1 | Compiladores mínimos: GCC 13, Clang 17 e MSVC 19.38 (Visual Studio 2022 17.8). O mínimo de Apple Clang é confirmado na tarefa T0.3. |
+| REQ-BLD-1 | Compiladores mínimos: GCC 13, Clang 19, Apple Clang 16 (Xcode 16.0) e MSVC 19.38 (Visual Studio 2022 17.8). Alterado por [ADR-0016](../adr/0016-compiladores-minimos.md): Clang 17 e 18 não expõem `std::expected` com libstdc++. |
 | REQ-BLD-2 | CMake 3.25 ou superior, com presets `dev`, `asan` (ASan e UBSan), `tsan`, `release` e `fuzz` (Clang com libFuzzer). |
 | REQ-BLD-3 | Dependências: nlohmann/json 3.11 ou superior, linkada como `PRIVATE`; Catch2 v3 só nos testes. Tudo vem de `vcpkg.json`, com features `tests`, `qt` e `asio`. |
 | REQ-BLD-4 | Nenhum header instalado inclui a biblioteca JSON. Só `src/core/json_impl.hpp` a inclui. |
@@ -982,7 +982,7 @@ Oito questões precisam de resposta sua ou de medição antes do marco indicado.
 | ID | Questão | Decidir até |
 | --- | --- | --- |
 | Q1 | O nome `acp-cpp` já pertence ao SDK comunitário listado na documentação do ACP. Este projeto contribui para ele, faz um fork ou adota outro nome e namespace? **Decidida em [ADR-0013](../adr/0013-nome-acp-cpp.md): mantém `acp-cpp` e `acp::`.** | M0 |
-| Q2 | Qual é o mínimo de Apple Clang e libc++ para `std::expected`, e o fallback de `Callback` basta nele? | T0.3 |
+| Q2 | Qual é o mínimo de Apple Clang e libc++ para `std::expected`, e o fallback de `Callback` basta nele? **Decidida em [ADR-0016](../adr/0016-compiladores-minimos.md): Apple Clang 16.** | T0.3 |
 | Q3 | O padrão de 32 MiB por frame comporta imagem e áudio em base64 dos agentes que você usa? | M2 |
 | Q4 | `SessionUpdate` é fechado no schema. Manter a alternativa `Unknown` por tolerância ou seguir o schema à risca? | M3 |
 | Q5 | Sessões de subagentes ganham API própria ou ficam só em `unrouted_update` na 0.1? | M4 |
