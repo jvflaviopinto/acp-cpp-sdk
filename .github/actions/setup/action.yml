@@ -1,0 +1,46 @@
+name: Setup acp-cpp
+description: Ninja, ambiente MSVC e vcpkg no baseline do vcpkg.json, com cache binário.
+
+inputs:
+  cache-key:
+    description: Identifica a combinação de compilador e preset no cache binário do vcpkg
+    required: true
+
+runs:
+  using: composite
+  steps:
+    - name: Instalar Ninja (Linux)
+      if: runner.os == 'Linux'
+      shell: bash
+      run: sudo apt-get update -qq && sudo apt-get install -y -qq ninja-build
+    - name: Instalar Ninja (macOS)
+      if: runner.os == 'macOS'
+      shell: bash
+      run: brew install ninja
+    - name: Instalar Ninja (Windows)
+      if: runner.os == 'Windows'
+      shell: bash
+      run: pip install ninja
+    - name: Ambiente MSVC
+      if: runner.os == 'Windows'
+      uses: ilammy/msvc-dev-cmd@v1
+
+    - name: vcpkg no baseline
+      shell: bash
+      run: |
+        baseline="$(python3 -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])" 2>/dev/null \
+                    || python -c "import json;print(json.load(open('vcpkg.json'))['builtin-baseline'])")"
+        root="$RUNNER_TEMP/vcpkg"
+        git clone -q https://github.com/microsoft/vcpkg "$root"
+        git -C "$root" checkout -q "$baseline"
+        if [[ "$RUNNER_OS" == "Windows" ]]; then "$root/bootstrap-vcpkg.bat" -disableMetrics; else "$root/bootstrap-vcpkg.sh" -disableMetrics; fi
+        echo "VCPKG_ROOT=$root" >> "$GITHUB_ENV"
+        echo "VCPKG_DEFAULT_BINARY_CACHE=$RUNNER_TEMP/vcpkg-cache" >> "$GITHUB_ENV"
+        mkdir -p "$RUNNER_TEMP/vcpkg-cache"
+
+    - name: Cache binário do vcpkg
+      uses: actions/cache@v4
+      with:
+        path: ${{ runner.temp }}/vcpkg-cache
+        key: vcpkg-${{ inputs.cache-key }}-${{ hashFiles('vcpkg.json') }}
+        restore-keys: vcpkg-${{ inputs.cache-key }}-

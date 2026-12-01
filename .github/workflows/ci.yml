@@ -13,28 +13,27 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # T0.1: build do preset dev. T0.3 amplia para a matriz completa, sanitizers e análise estática.
+  # T0.3 amplia para a matriz completa, sanitizers e análise estática.
   build:
     name: build (${{ matrix.name }})
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: linux-gcc, os: ubuntu-24.04, cxx: g++-13 }
-          - { name: windows-msvc, os: windows-2022, cxx: cl }
+          - { name: linux-gcc, os: ubuntu-24.04, cc: gcc-13, cxx: g++-13 }
+          - { name: windows-msvc, os: windows-2022, cc: cl, cxx: cl }
     runs-on: ${{ matrix.os }}
+    env:
+      CC: ${{ matrix.cc }}
+      CXX: ${{ matrix.cxx }}
     steps:
       - uses: actions/checkout@v4
-      - name: Instalar Ninja (Linux)
-        if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ninja-build
-      - name: Instalar Ninja (Windows)
-        if: runner.os == 'Windows'
-        run: pip install ninja
-      - name: Ambiente MSVC
-        if: runner.os == 'Windows'
-        uses: ilammy/msvc-dev-cmd@v1
+      - uses: ./.github/actions/setup
+        with:
+          cache-key: ${{ matrix.name }}
       - name: Configurar
-        run: cmake --preset dev -DACP_WARNINGS_AS_ERRORS=ON -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+        run: cmake --preset dev -DACP_WARNINGS_AS_ERRORS=ON
       - name: Compilar
         run: cmake --build --preset dev
+      - name: Testar
+        run: ctest --preset dev
