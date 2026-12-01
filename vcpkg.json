@@ -4,24 +4,38 @@
   "homepage": "https://github.com/jvflaviopinto/acp-cpp-sdk",
   "license": "Apache-2.0",
   "builtin-baseline": "5c8b3700af43c3ea5f3f8ddc864ad5dd5b9f372e",
-  "dependencies": [],
+  "dependencies": [
+    {
+      "name": "nlohmann-json",
+      "version>=": "3.11.3"
+    }
+  ],
   "features": {
     "tests": {
-      "description": "Testes unitários e de integração (Catch2 v3)",
+      "description": "Testes unitÃ¡rios e de integraÃ§Ã£o (Catch2 v3)",
       "dependencies": [
-        { "name": "catch2", "version>=": "3.4.0" }
+        {
+          "name": "catch2",
+          "version>=": "3.4.0"
+        }
       ]
     },
     "qt": {
-      "description": "Adaptador acp::qt (Qt 6.5+, só Qt6::Core)",
+      "description": "Adaptador acp::qt (Qt 6.5+, sÃ³ Qt6::Core)",
       "dependencies": [
-        { "name": "qtbase", "default-features": false }
+        {
+          "name": "qtbase",
+          "default-features": false
+        }
       ]
     },
     "asio": {
       "description": "Adaptador acp::asio (Asio standalone 1.28+)",
       "dependencies": [
-        { "name": "asio", "version>=": "1.28.0" }
+        {
+          "name": "asio",
+          "version>=": "1.28.0"
+        }
       ]
     }
   }

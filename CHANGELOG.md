@@ -18,5 +18,15 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
   pelos presets `dev`, `asan` e `tsan`.
 - Instalação com pacote CMake por componentes: `find_package(acp CONFIG COMPONENTS rpc protocol)`
   entrega `acp::rpc` e `acp::protocol`.
+- `acp::core`: `Result`/`Error`/`ErrorKind`, `Callback` (com fallback `UniqueFunction`) e
+  `Executor`, `RawJson` com limite de profundidade, `StrongId`, `ExtensibleEnum` e `Limits`.
+- `acp::transport`: interfaces `Transport`/`TransportEvents`, `LineFramer` linear com limite de
+  frame, e `MemoryTransport` para testes determinísticos.
+- Dependência privada de nlohmann/json 3.11+, isolada em `src/core/json_impl.hpp`.
+- `acp::rpc::Peer`: JSON-RPC 2.0 bidirecional com chamadas tipadas por `Method`/`Notification`
+  e `Codec<T>`, conclusão única diferida pelo executor, `Responder`, `CallHandle` com
+  `$/cancel_request` nos dois sentidos, respostas automáticas da seção 6.3, limites,
+  `StrayLinePolicy`, `Tracer` e API não tipada para métodos de extensão.
+- `acp::transport::StdioTransport` com `run_blocking()` para agentes simples.
 
 [Unreleased]: https://github.com/jvflaviopinto/acp-cpp-sdk/commits/main

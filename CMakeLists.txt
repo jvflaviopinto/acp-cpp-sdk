@@ -11,9 +11,26 @@ include(AcpWarnings)
 include(AcpSanitizers)
 include(AcpInstall)
 
+find_package(nlohmann_json 3.11 CONFIG REQUIRED)
+
+# Alvo interno, não instalado: dá a acp::rpc e acp::protocol acesso a src/core/json_impl.hpp,
+# o único header que inclui a biblioteca JSON (REQ-BLD-4, ADR-0002).
+add_library(acp_json_impl INTERFACE)
+target_include_directories(acp_json_impl INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/src")
+target_link_libraries(acp_json_impl INTERFACE nlohmann_json::nlohmann_json)
+
 # acp::rpc: tipos utilitários, transporte, framing e Peer. Não conhece ACP (seção 4).
 add_library(acp_rpc STATIC
+    src/core/json_impl.cpp
+    src/core/raw_json.cpp
+    src/core/result.cpp
     src/core/version.cpp
+    src/rpc/codec.cpp
+    src/rpc/envelope.cpp
+    src/rpc/peer.cpp
+    src/transport/line_framer.cpp
+    src/transport/memory_transport.cpp
+    src/transport/stdio_transport.cpp
 )
 add_library(acp::rpc ALIAS acp_rpc)
 target_include_directories(acp_rpc PUBLIC
@@ -22,6 +39,7 @@ target_include_directories(acp_rpc PUBLIC
 )
 target_compile_features(acp_rpc PUBLIC cxx_std_23)
 target_compile_definitions(acp_rpc PRIVATE ACP_VERSION_STRING="${PROJECT_VERSION}")
+target_link_libraries(acp_rpc PRIVATE $<BUILD_INTERFACE:acp_json_impl>)
 set_target_properties(acp_rpc PROPERTIES EXPORT_NAME rpc OUTPUT_NAME acp_rpc)
 acp_set_warnings(acp_rpc)
 acp_set_sanitizers(acp_rpc)
@@ -31,7 +49,7 @@ add_library(acp_protocol STATIC
     src/schema/anchor.cpp
 )
 add_library(acp::protocol ALIAS acp_protocol)
-target_link_libraries(acp_protocol PUBLIC acp::rpc)
+target_link_libraries(acp_protocol PUBLIC acp::rpc PRIVATE $<BUILD_INTERFACE:acp_json_impl>)
 set_target_properties(acp_protocol PROPERTIES EXPORT_NAME protocol OUTPUT_NAME acp_protocol)
 acp_set_warnings(acp_protocol)
 acp_set_sanitizers(acp_protocol)
@@ -44,6 +62,10 @@ acp_install_package()
 if(ACP_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+if(ACP_BUILD_FUZZ)
+    add_subdirectory(tests/fuzz)
 endif()
 
 if(ACP_BUILD_EXAMPLES AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/examples/CMakeLists.txt")
