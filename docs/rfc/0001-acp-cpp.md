@@ -981,7 +981,7 @@ Oito questões precisam de resposta sua ou de medição antes do marco indicado.
 
 | ID | Questão | Decidir até |
 | --- | --- | --- |
-| Q1 | O nome `acp-cpp` já pertence ao SDK comunitário listado na documentação do ACP. Este projeto contribui para ele, faz um fork ou adota outro nome e namespace? | M0 |
+| Q1 | O nome `acp-cpp` já pertence ao SDK comunitário listado na documentação do ACP. Este projeto contribui para ele, faz um fork ou adota outro nome e namespace? **Decidida em [ADR-0013](../adr/0013-nome-acp-cpp.md): mantém `acp-cpp` e `acp::`.** | M0 |
 | Q2 | Qual é o mínimo de Apple Clang e libc++ para `std::expected`, e o fallback de `Callback` basta nele? | T0.3 |
 | Q3 | O padrão de 32 MiB por frame comporta imagem e áudio em base64 dos agentes que você usa? | M2 |
 | Q4 | `SessionUpdate` é fechado no schema. Manter a alternativa `Unknown` por tolerância ou seguir o schema à risca? | M3 |
