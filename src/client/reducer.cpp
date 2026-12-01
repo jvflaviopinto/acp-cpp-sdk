@@ -1,5 +1,6 @@
 #include "acp/client/reducer.hpp"
 
+#include <ranges>
 #include <utility>
 
 namespace acp::client {
@@ -21,8 +22,8 @@ void append_chunk(SessionState& state, MessageRole role,
                   const std::optional<schema::MessageId>& message_id,
                   const schema::ContentBlock& block) {
     if (message_id.has_value()) {
-        for (auto it = state.timeline.rbegin(); it != state.timeline.rend(); ++it) {
-            auto* message = std::get_if<MessageEntry>(&it->item);
+        for (auto& entry : std::views::reverse(state.timeline)) {
+            auto* message = std::get_if<MessageEntry>(&entry.item);
             if (message != nullptr && message->message_id == message_id && message->role == role) {
                 append_content(message->content, block);
                 return;

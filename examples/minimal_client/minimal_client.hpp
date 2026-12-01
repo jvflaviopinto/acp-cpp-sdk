@@ -82,12 +82,18 @@ run_minimal_client(std::unique_ptr<transport::Transport> transport, core::Execut
                         return;
                     }
                     self->session.emplace(std::move(*session));
-                    self->session->on_update([self](const schema::SessionUpdate& update,
-                                                    const client::SessionState& /*state*/) {
+                    // Captura fraca: a sessão guarda este callback, e a sessão pertence a self.
+                    self->session->on_update([weak = std::weak_ptr<MinimalClient>(self)](
+                                                 const schema::SessionUpdate& update,
+                                                 const client::SessionState& /*state*/) {
+                        auto client = weak.lock();
+                        if (!client) {
+                            return;
+                        }
                         if (const auto* chunk = std::get_if<schema::AgentMessageChunk>(&update)) {
                             if (const auto* text =
                                     std::get_if<schema::TextContent>(&chunk->content)) {
-                                self->result.reply += text->text;
+                                client->result.reply += text->text;
                             }
                         }
                     });

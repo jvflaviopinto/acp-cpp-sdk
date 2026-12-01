@@ -23,9 +23,9 @@ core::Error closed_error() {
                        .data = std::nullopt};
 }
 
-core::Error unsupported(std::string what) {
+core::Error unsupported(std::string_view what) {
     return core::Error{.kind = core::ErrorKind::unsupported,
-                       .message = "o cliente não anunciou " + what,
+                       .message = "o cliente não anunciou " + std::string{what},
                        .code = std::nullopt,
                        .data = std::nullopt};
 }
@@ -116,14 +116,14 @@ AgentState::AgentState(std::unique_ptr<transport::Transport> transport, Handlers
       capabilities(derive_capabilities(handlers, options.extra_capabilities)),
       agent_info(std::move(options.agent_info)), auth_methods(std::move(options.auth_methods)) {
     rpc::PeerOptions peer_options{
-        .executor = [executor =
-                         executor](core::Callback<void()> task) { (*executor)(std::move(task)); },
+        .executor = [shared =
+                         executor](core::Callback<void()> task) { (*shared)(std::move(task)); },
         .limits = options.limits,
         .stray_line_policy = options.stray_line_policy,
         .tracer = nullptr,
         .trace_content = options.trace_content};
     if (tracer) {
-        peer_options.tracer = [tracer = tracer](const rpc::TraceEvent& event) { (*tracer)(event); };
+        peer_options.tracer = [shared = tracer](const rpc::TraceEvent& event) { (*shared)(event); };
     }
     peer = std::make_unique<rpc::Peer>(std::move(transport), std::move(peer_options));
 }

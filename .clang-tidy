@@ -16,7 +16,8 @@ Checks: >
   -cppcoreguidelines-avoid-do-while,
   -modernize-use-nodiscard,
   -performance-enum-size,
-  -modernize-return-braced-init-list
+  -modernize-return-braced-init-list,
+  -performance-unnecessary-value-param
 # modernize-use-trailing-return-type: estilo, conflita com a seção 12.
 # bugprone-easily-swappable-parameters: ruidoso em APIs com tipos fortes (StrongId).
 # cppcoreguidelines-avoid-magic-numbers: códigos JSON-RPC e limites são literais da RFC.
@@ -28,6 +29,8 @@ Checks: >
 # modernize-use-nodiscard: aplicamos [[nodiscard]] pela regra REQ-CORE-1, não por heurística.
 # performance-enum-size: os enums são API normativa da RFC; mudar a base muda a API.
 # modernize-return-braced-init-list: com nlohmann::json, `Json{x}` cria um array.
+# performance-unnecessary-value-param: handlers e callbacks recebem por valor por contrato
+#   da API (`Callback<void(P, Responder<R>)>`), mesmo quando só leem o parâmetro.
 WarningsAsErrors: '*'
 HeaderFilterRegex: '(include|src|adapters)/acp/.*|src/.*'
 FormatStyle: file

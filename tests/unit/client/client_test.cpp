@@ -166,7 +166,7 @@ TEST_CASE("missing capabilities fail with unsupported and zero bytes", "[client]
     session.prompt({acp::audio("AAAA", "audio/wav")}, record);
     session.prompt({acp::embedded_text("file:///a", "x")}, record);
     schema::NewSessionRequest with_http{};
-    with_http.mcp_servers.push_back(schema::McpServerHttp{.name = "m", .url = "http://x"});
+    with_http.mcp_servers.emplace_back(schema::McpServerHttp{.name = "m", .url = "http://x"});
     f.connection->new_session(with_http, record);
     CHECK(errors.empty()); // concluem pelo executor
     f.run();

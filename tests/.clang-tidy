@@ -13,7 +13,8 @@ Checks: >
   -cppcoreguidelines-missing-std-forward,
   -performance-unnecessary-value-param,
   -performance-inefficient-string-concatenation,
-  -modernize-raw-string-literal
+  -modernize-raw-string-literal,
+  -modernize-use-designated-initializers
 # unchecked-optional-access: o clang-tidy não entende que REQUIRE(x.has_value()) aborta o teste.
 # unused-return-value: testes descartam resultados de propósito.
 # chained-comparison, pro-bounds-array-to-pointer-decay, pro-type-vararg: expansões de Catch2.
@@ -22,3 +23,4 @@ Checks: >
 #   teste recebem parâmetros como a API os entrega e nem sempre os usam.
 # special-member-functions: tipos auxiliares locais.
 # inefficient-string-concatenation, raw-string-literal: legibilidade de mensagens e fixtures.
+# use-designated-initializers: agregados pequenos de teste ficam mais legíveis posicionais.

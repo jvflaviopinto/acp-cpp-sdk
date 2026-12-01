@@ -15,7 +15,6 @@
 #include <chrono>
 
 namespace schema = acp::schema;
-using acp::client::apply;
 using acp::client::SessionState;
 
 namespace {
@@ -54,9 +53,9 @@ TEST_CASE("session model coalesces model signals", "[qt][model]") {
     model.setCoalesceInterval(std::chrono::milliseconds{20});
 
     SessionState state;
-    state = apply(state, chunk("Hel"));
+    state = acp::client::apply(state, chunk("Hel"));
     model.setState(state);
-    state = apply(state, chunk("lo"));
+    state = acp::client::apply(state, chunk("lo"));
     model.setState(state);
     CHECK(model.rowCount() == 0); // sinais ainda não saíram
     CHECK(model.state().timeline.size() == 1);
@@ -66,11 +65,11 @@ TEST_CASE("session model coalesces model signals", "[qt][model]") {
     CHECK(model.data(model.index(0), acp::qt::SessionModel::TextRole).toString() == "Hello");
     CHECK(model.data(model.index(0), acp::qt::SessionModel::KindRole).toString() == "message");
 
-    state = apply(state, chunk("!"));
+    state = acp::client::apply(state, chunk("!"));
     schema::ToolCall call{};
     call.tool_call_id = schema::ToolCallId{"t1"};
     call.title = "Search";
-    state = apply(state, schema::SessionUpdate{call});
+    state = acp::client::apply(state, schema::SessionUpdate{call});
     model.setState(state);
     model.flush();
     CHECK(inserted.count() == 2);
@@ -80,8 +79,8 @@ TEST_CASE("session model coalesces model signals", "[qt][model]") {
     CHECK(model.data(model.index(1), acp::qt::SessionModel::ToolStatusRole).toString()
           == "pending");
 
-    state = apply(state, acp::client::LocalEvent{acp::client::TurnStarted{1}});
-    state = apply(state, acp::client::LocalEvent{acp::client::CancelRequested{1}});
+    state = acp::client::apply(state, acp::client::LocalEvent{acp::client::TurnStarted{1}});
+    state = acp::client::apply(state, acp::client::LocalEvent{acp::client::CancelRequested{1}});
     model.setState(state);
     model.flush();
     CHECK(model.data(model.index(1), acp::qt::SessionModel::CancelledRole).toBool());

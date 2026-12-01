@@ -15,9 +15,9 @@ namespace methods = schema::methods;
 
 namespace {
 
-core::Error unsupported(std::string what) {
+core::Error unsupported(std::string_view what) {
     return core::Error{.kind = core::ErrorKind::unsupported,
-                       .message = "o agente não anunciou " + what,
+                       .message = "o agente não anunciou " + std::string{what},
                        .code = std::nullopt,
                        .data = std::nullopt};
 }
@@ -147,14 +147,14 @@ ClientState::ClientState(std::unique_ptr<transport::Transport> transport, Handle
       handlers(std::move(handlers_in)),
       capabilities(derive_capabilities(handlers, options.extra_capabilities)) {
     rpc::PeerOptions peer_options{
-        .executor = [executor =
-                         executor](core::Callback<void()> task) { (*executor)(std::move(task)); },
+        .executor = [shared =
+                         executor](core::Callback<void()> task) { (*shared)(std::move(task)); },
         .limits = options.limits,
         .stray_line_policy = options.stray_line_policy,
         .tracer = nullptr,
         .trace_content = options.trace_content};
     if (tracer) {
-        peer_options.tracer = [tracer = tracer](const rpc::TraceEvent& event) { (*tracer)(event); };
+        peer_options.tracer = [shared = tracer](const rpc::TraceEvent& event) { (*shared)(event); };
     }
     peer = std::make_unique<rpc::Peer>(std::move(transport), std::move(peer_options));
 }
@@ -207,7 +207,7 @@ void ClientState::route_update(schema::SessionNotification notification) {
     if (!core->state.turn.active && core->state.turn.generation > 0) {
         note("update recebido depois do fim do turno"); // REQ-ACP-8
     }
-    core->state = apply(std::move(core->state), notification.update);
+    core->state = client::apply(std::move(core->state), notification.update);
     if (core->on_update) {
         core->on_update(notification.update, core->state);
     }
@@ -348,7 +348,7 @@ Connector::Connector(std::unique_ptr<transport::Transport> transport, Handlers h
 
 Connector& Connector::operator=(Connector&& other) noexcept {
     if (this != &other) {
-        if (state_ && !started_) {
+        if (state_ && !state_->initialized) {
             state_->peer->close();
         }
         state_ = std::move(other.state_);
@@ -358,7 +358,9 @@ Connector& Connector::operator=(Connector&& other) noexcept {
 }
 
 Connector::~Connector() {
-    if (state_ && !started_) {
+    // Sem a Connection entregue, ninguém mais fecharia a conexão: o initialize pendente segura o
+    // estado e formaria um ciclo.
+    if (state_ && !state_->initialized) {
         state_->peer->close();
     }
 }
@@ -650,7 +652,7 @@ PromptHandle Session::prompt(std::vector<schema::ContentBlock> content,
         return {};
     }
     const std::uint64_t generation = core_->state.turn.generation + 1;
-    core_->state = apply(std::move(core_->state), LocalEvent{TurnStarted{generation}});
+    core_->state = client::apply(std::move(core_->state), LocalEvent{TurnStarted{generation}});
     client->peer->call(
         methods::agent::session_prompt,
         schema::PromptRequest{
@@ -662,8 +664,9 @@ PromptHandle Session::prompt(std::vector<schema::ContentBlock> content,
                 if (response) {
                     stop = response->stop_reason;
                 }
-                core->state =
-                    apply(std::move(core->state), LocalEvent{TurnEnded{generation, stop}});
+                core->state = client::apply(
+                    std::move(core->state),
+                    LocalEvent{TurnEnded{.generation = generation, .stop_reason = stop}});
                 core->permissions.clear();
             }
             done(std::move(response));
@@ -741,7 +744,7 @@ void PromptHandle::cancel() {
             permission->signal_cancel(true);
         }
     }
-    core->state = apply(std::move(core->state), LocalEvent{CancelRequested{generation_}});
+    core->state = client::apply(std::move(core->state), LocalEvent{CancelRequested{generation_}});
 }
 
 } // namespace acp::client
