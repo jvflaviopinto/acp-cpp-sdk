@@ -160,6 +160,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/check_includes.py
+      - run: python3 tools/check_readme.py
 
   codegen:
     name: generate --check

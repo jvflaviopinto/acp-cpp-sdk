@@ -60,7 +60,7 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 - [x] **T5.2** `PromptContext`: updates, pedido de permissão e cancelamento _(depende de T5.1)_. Pronto quando: REQ-ACP-13 e 14.
 - [x] **T5.3** Exemplo `echo_agent` e loopback completo _(depende de T5.2, T4.4)_. Pronto quando: AT-11 e AT-12.
 - [x] **T5.4** `scripted_peer`: sessões gravadas de um agente real, sanitizadas _(depende de T5.3)_. Pronto quando: AT-17.
-- [ ] **T5.5** Job do `acp-tck` contra `echo_agent` _(depende de T5.3)_. Pronto quando: AT-16, com relatório anexado.
+- [x] **T5.5** Job do `acp-tck` contra `echo_agent` _(depende de T5.3)_. Pronto quando: AT-16, com relatório anexado.
 
 ## M6 Qt
 
@@ -78,6 +78,6 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 ## M8 Versão 0.1
 
 - [x] **T8.1** Pacote por componentes e testes de pacote completos _(depende de M5)_. Pronto quando: AT-1 e AT-2.
-- [ ] **T8.2** README, documentação da API pública e revisão dos exemplos _(depende de M5)_. Pronto quando: Exemplos do README compilam no CI.
-- [ ] **T8.3** Fuzz prolongado e TSan nos adaptadores _(depende de M6, M7)_. Pronto quando: AT-15 e AT-20.
+- [x] **T8.2** README, documentação da API pública e revisão dos exemplos _(depende de M5)_. Pronto quando: Exemplos do README compilam no CI.
+- [x] **T8.3** Fuzz prolongado e TSan nos adaptadores _(depende de M6, M7)_. Pronto quando: AT-15 e AT-20.
 - [ ] **T8.4** Fechar a matriz de requisitos e testes, e marcar a versão _(depende de T8.1 a T8.3)_. Pronto quando: Todo REQ tem AT verde; tag `v0.1.0`.
