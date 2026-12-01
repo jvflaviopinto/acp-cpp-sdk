@@ -80,4 +80,4 @@ Espelho da seção 13 da [RFC-0001](rfc/0001-acp-cpp.md). Marque a caixa no PR q
 - [x] **T8.1** Pacote por componentes e testes de pacote completos _(depende de M5)_. Pronto quando: AT-1 e AT-2.
 - [x] **T8.2** README, documentação da API pública e revisão dos exemplos _(depende de M5)_. Pronto quando: Exemplos do README compilam no CI.
 - [x] **T8.3** Fuzz prolongado e TSan nos adaptadores _(depende de M6, M7)_. Pronto quando: AT-15 e AT-20.
-- [ ] **T8.4** Fechar a matriz de requisitos e testes, e marcar a versão _(depende de T8.1 a T8.3)_. Pronto quando: Todo REQ tem AT verde; tag `v0.1.0`.
+- [x] **T8.4** Fechar a matriz de requisitos e testes, e marcar a versão _(depende de T8.1 a T8.3)_. Pronto quando: Todo REQ tem AT verde; tag `v0.1.0`.
