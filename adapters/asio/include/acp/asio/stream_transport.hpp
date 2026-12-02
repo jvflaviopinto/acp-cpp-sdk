@@ -125,27 +125,30 @@ private:
                 return;
             }
             self->writing = true;
-            net::async_write(
-                self->writer(), net::buffer(self->queue.front()),
-                net::bind_executor(self->strand, [self](const error_code& ec, std::size_t n) {
-                    if (self->closed) {
-                        return;
-                    }
-                    if (ec) {
-                        self->writing = false;
-                        if (self->events != nullptr) {
-                            self->events->on_error(
-                                core::Error{.kind = core::ErrorKind::transport,
-                                            .message = "falha de escrita: " + ec.message(),
-                                            .code = std::nullopt,
-                                            .data = std::nullopt});
-                        }
-                        return;
-                    }
-                    self->queued -= n;
-                    self->queue.pop_front();
-                    write(self);
-                }));
+            // O frame em voo sai da fila e fica com o handler: close() limpa a fila enquanto a
+            // escrita ainda lê o buffer.
+            auto frame = std::make_shared<std::string>(std::move(self->queue.front()));
+            self->queue.pop_front();
+            net::async_write(self->writer(), net::buffer(*frame),
+                             net::bind_executor(
+                                 self->strand, [self, frame](const error_code& ec, std::size_t n) {
+                                     if (self->closed) {
+                                         return;
+                                     }
+                                     if (ec) {
+                                         self->writing = false;
+                                         if (self->events != nullptr) {
+                                             self->events->on_error(core::Error{
+                                                 .kind = core::ErrorKind::transport,
+                                                 .message = "falha de escrita: " + ec.message(),
+                                                 .code = std::nullopt,
+                                                 .data = std::nullopt});
+                                         }
+                                         return;
+                                     }
+                                     self->queued -= n;
+                                     write(self);
+                                 }));
         }
 
         Strand strand;
