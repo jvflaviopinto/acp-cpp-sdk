@@ -8,6 +8,7 @@
 #include "support/peer_fixture.hpp"
 #include <catch2/catch_test_macros.hpp>
 
+#include <array>
 #include <cstdio>
 #include <memory>
 #include <optional>
@@ -25,35 +26,42 @@
 
 namespace {
 
+struct FileCloser {
+    void operator()(std::FILE* file) const noexcept {
+        std::fclose(file); // NOLINT(cppcoreguidelines-owning-memory)
+    }
+};
+using File = std::unique_ptr<std::FILE, FileCloser>;
+
 /// Arquivo temporário apagado ao fechar.
-std::FILE* temporary_file() {
+File temporary_file() {
 #if defined(_MSC_VER)
     std::FILE* file = nullptr;
-    return tmpfile_s(&file) == 0 ? file : nullptr;
+    return File{tmpfile_s(&file) == 0 ? file : nullptr};
 #else
-    return std::tmpfile();
+    return File{std::tmpfile()}; // NOLINT(cppcoreguidelines-owning-memory)
 #endif
 }
 
 /// Arquivo temporário com `text`, já rebobinado para leitura.
-std::FILE* input_with(const std::string& text) {
-    std::FILE* file = temporary_file();
+File input_with(const std::string& text) {
+    File file = temporary_file();
     REQUIRE(file != nullptr);
-    REQUIRE(std::fwrite(text.data(), 1, text.size(), file) == text.size());
-    std::rewind(file);
+    REQUIRE(std::fwrite(text.data(), 1, text.size(), file.get()) == text.size());
+    REQUIRE(std::fseek(file.get(), 0, SEEK_SET) == 0);
     return file;
 }
 
 } // namespace
 
 TEST_CASE("stdio run_blocking survives the Peer destroyed inside a handler", "[transport][stdio]") {
-    std::FILE* in = input_with(R"({"jsonrpc":"2.0","method":"test/note","params":{"text":"bye"}})"
+    const File in = input_with(R"({"jsonrpc":"2.0","method":"test/note","params":{"text":"bye"}})"
                                "\n"
                                R"({"jsonrpc":"2.0","method":"test/note","params":{"text":"late"}})"
                                "\n");
-    std::FILE* out = temporary_file();
+    const File out = temporary_file();
     REQUIRE(out != nullptr);
-    auto transport = std::make_unique<acp::transport::StdioTransport>(in, out);
+    auto transport = std::make_unique<acp::transport::StdioTransport>(in.get(), out.get());
     auto& stdio = *transport;
     std::optional<acp::rpc::Peer> peer;
     peer.emplace(std::move(transport), acp::rpc::PeerOptions{.executor = stdio.executor()});
@@ -65,8 +73,6 @@ TEST_CASE("stdio run_blocking survives the Peer destroyed inside a handler", "[t
     peer->start();
     CHECK(stdio.run_blocking().has_value());
     CHECK(notes == 1);
-    std::fclose(in);
-    std::fclose(out);
 }
 
 #if !defined(_WIN32)
@@ -82,13 +88,13 @@ TEST_CASE("stdio run_blocking retries a read interrupted by a signal", "[transpo
     struct sigaction previous {};
     REQUIRE(sigaction(SIGUSR1, &action, &previous) == 0);
 
-    int fds[2] = {-1, -1};
-    REQUIRE(::pipe(fds) == 0);
-    std::FILE* in = ::fdopen(fds[0], "rb");
+    std::array<int, 2> fds{-1, -1};
+    REQUIRE(::pipe(fds.data()) == 0);
+    const File in{::fdopen(fds[0], "rb")}; // NOLINT(cppcoreguidelines-owning-memory)
     REQUIRE(in != nullptr);
-    std::FILE* out = temporary_file();
+    const File out = temporary_file();
     REQUIRE(out != nullptr);
-    auto transport = std::make_unique<acp::transport::StdioTransport>(in, out);
+    auto transport = std::make_unique<acp::transport::StdioTransport>(in.get(), out.get());
     auto& stdio = *transport;
     acp::rpc::Peer peer{std::move(transport), acp::rpc::PeerOptions{.executor = stdio.executor()}};
     std::string seen;
@@ -111,8 +117,6 @@ TEST_CASE("stdio run_blocking retries a read interrupted by a signal", "[transpo
     writer.join();
     CHECK(result.has_value());
     CHECK(seen == "after");
-    std::fclose(in);
-    std::fclose(out);
     sigaction(SIGUSR1, &previous, nullptr);
 }
 #endif
