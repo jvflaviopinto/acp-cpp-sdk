@@ -7,6 +7,14 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 
 ## [Unreleased]
 
+### Fixed
+
+- `acp::asio::BasicStreamTransport` e `acp::asio::ProcessTransport` mantêm vivo o frame em escrita
+  até a conclusão: `close()` durante uma escrita não libera mais o buffer que o Asio ainda lê.
+- As operações com completion token de `acp::asio` ligam o slot de cancelamento já na iniciação,
+  sem perder um cancelamento emitido antes de a operação começar no `strand`, e mantêm trabalho
+  pendente no executor do handler até a conclusão. Iniciadas no próprio `strand`, começam na hora.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

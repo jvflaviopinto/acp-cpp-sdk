@@ -8,7 +8,9 @@
 #include <array>
 #include <deque>
 #include <exception>
+#include <memory>
 #include <span>
+#include <string>
 #include <utility>
 
 namespace acp::asio {
@@ -117,27 +119,30 @@ struct ProcessTransport::Impl : std::enable_shared_from_this<Impl> {
             return;
         }
         writing = true;
-        net::async_write(
-            in, net::buffer(queue.front()),
-            net::bind_executor(strand, [self = shared_from_this()](const error_code& ec,
-                                                                   std::size_t n) {
-                self->writing = false;
-                if (self->closed) {
-                    return;
-                }
-                if (ec) {
-                    if (self->events != nullptr) {
-                        self->events->on_error(core::Error{.kind = core::ErrorKind::transport,
-                                                           .message = "falha de escrita no agente",
-                                                           .code = std::nullopt,
-                                                           .data = std::nullopt});
-                    }
-                    return;
-                }
-                self->queued -= n;
-                self->queue.pop_front();
-                self->flush();
-            }));
+        // O frame em voo sai da fila e fica com o handler: close() limpa a fila enquanto a
+        // escrita ainda lê o buffer.
+        auto frame = std::make_shared<std::string>(std::move(queue.front()));
+        queue.pop_front();
+        net::async_write(in, net::buffer(*frame),
+                         net::bind_executor(strand, [self = shared_from_this(),
+                                                     frame](const error_code& ec, std::size_t n) {
+                             self->writing = false;
+                             if (self->closed) {
+                                 return;
+                             }
+                             if (ec) {
+                                 if (self->events != nullptr) {
+                                     self->events->on_error(
+                                         core::Error{.kind = core::ErrorKind::transport,
+                                                     .message = "falha de escrita no agente",
+                                                     .code = std::nullopt,
+                                                     .data = std::nullopt});
+                                 }
+                                 return;
+                             }
+                             self->queued -= n;
+                             self->flush();
+                         }));
     }
 
     // Mesma sequência do adaptador Qt (REQ-QT-4): fecha o stdin, espera, pede o fim, espera,
