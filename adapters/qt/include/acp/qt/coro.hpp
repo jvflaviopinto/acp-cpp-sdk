@@ -13,12 +13,16 @@
 #include "acp/core/result.hpp"
 
 #include <coroutine>
+#include <memory>
 #include <optional>
 #include <utility>
 
 namespace acp::qt {
 
 /// Suspende até `start` entregar o valor ao callback que recebe.
+///
+/// Se a corrotina for destruída suspensa (por exemplo, a `QCoro::Task` descartada), o callback
+/// que chegar depois é ignorado: não escreve no quadro liberado nem o retoma.
 template <class T>
 class CallbackAwaitable {
 public:
@@ -26,21 +30,41 @@ public:
     using Start = core::Callback<void(Done)>;
 
     explicit CallbackAwaitable(Start start) noexcept : start_(std::move(start)) {}
+    CallbackAwaitable(const CallbackAwaitable&) = delete;
+    CallbackAwaitable& operator=(const CallbackAwaitable&) = delete;
+    CallbackAwaitable(CallbackAwaitable&&) noexcept = default;
+    CallbackAwaitable& operator=(CallbackAwaitable&&) noexcept = default;
+    ~CallbackAwaitable() {
+        if (state_) {
+            state_->alive = false;
+        }
+    }
 
     [[nodiscard]] bool await_ready() const noexcept { return false; }
 
     void await_suspend(std::coroutine_handle<> handle) {
-        start_([this, handle](T value) mutable {
-            result_.emplace(std::move(value));
-            handle.resume();
+        state_ = std::make_shared<State>();
+        state_->handle = handle;
+        start_([state = state_](T value) mutable {
+            if (!state->alive) {
+                return; // a corrotina já foi destruída
+            }
+            state->result.emplace(std::move(value));
+            state->handle.resume();
         });
     }
 
-    T await_resume() { return std::move(*result_); }
+    T await_resume() { return std::move(*state_->result); }
 
 private:
+    struct State {
+        std::coroutine_handle<> handle;
+        std::optional<T> result;
+        bool alive = true;
+    };
+
     Start start_;
-    std::optional<T> result_;
+    std::shared_ptr<State> state_;
 };
 
 /// Awaitable de uma operação que conclui com `core::Result<T>`.

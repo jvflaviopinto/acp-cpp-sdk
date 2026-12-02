@@ -130,4 +130,41 @@ TEST_CASE("qt configure runs before the process starts", "[qt][process][tree]") 
     CHECK(QTest::qWaitFor([&] { return !alive(child); }, 10000));
 }
 
+TEST_CASE("qt stderr slot may destroy the transport", "[qt][process]") {
+    Events events;
+    auto options = helper();
+    options.arguments = {QStringLiteral("stderr")};
+    auto transport = std::make_unique<acp::qt::ProcessTransport>(std::move(options));
+    QStringList lines;
+    QObject::connect(transport.get(), &acp::qt::ProcessTransport::stderrLine,
+                     [&](const QString& line) {
+                         lines << line;
+                         transport.reset(); // REQ-LIFE-6: o dono some dentro do sinal
+                     });
+    transport->start(events);
+    REQUIRE(QTest::qWaitFor([&] { return transport == nullptr; }, 10000));
+    QTest::qWait(100);
+    CHECK(lines == QStringList{QStringLiteral("first line")});
+}
+
+#ifdef Q_OS_WIN
+TEST_CASE("qt agent is born inside the job object", "[qt][process][tree]") {
+    Events events;
+    auto options = helper();
+    options.arguments = {QStringLiteral("jobcount")};
+    acp::qt::ProcessTransport transport{std::move(options)};
+    transport.start(events);
+    REQUIRE(QTest::qWaitFor([&] { return events.data.find('\n') != std::string::npos; }, 10000));
+    // Já na primeira instrução o processo está no job do transporte (KILL_ON_JOB_CLOSE), que só
+    // tem ele e, no máximo, o conhost.
+    std::size_t used = 0;
+    const auto count = std::stoll(events.data, &used);
+    const auto flags = std::stoul(events.data.substr(used));
+    CHECK(count >= 1);
+    CHECK(count <= 2);
+    CHECK((flags & JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE) != 0);
+    transport.close();
+}
+#endif
+
 #endif

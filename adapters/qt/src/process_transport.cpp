@@ -2,14 +2,21 @@
 
 #include <QPointer>
 #include <QTimer>
+#include <cstddef>
 #include <span>
 #include <utility>
+#include <vector>
 
 #ifdef Q_OS_WIN
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
+
+// Windows 10+; o SDK pode não definir a constante sem _WIN32_WINNT alto o bastante.
+#ifndef PROC_THREAD_ATTRIBUTE_JOB_LIST
+#define PROC_THREAD_ATTRIBUTE_JOB_LIST 0x0002000D
+#endif
 #else
 #include <sys/types.h>
 #include <unistd.h>
@@ -37,30 +44,64 @@ public:
     ProcessTree(ProcessTree&&) = delete;
     ProcessTree& operator=(const ProcessTree&) = delete;
     ProcessTree& operator=(ProcessTree&&) = delete;
-    ~ProcessTree() override { reap(); }
+    ~ProcessTree() override {
+        reap();
+#ifdef Q_OS_WIN
+        release_attributes();
+        if (pending_job_ != nullptr) {
+            CloseHandle(pending_job_);
+            pending_job_ = nullptr;
+        }
+#endif
+    }
 
-    /// Logo depois de `start()`: guarda o grupo ou põe o processo no Job Object.
-    void attach() noexcept {
-        const auto pid = process_->processId();
-        if (pid <= 0) {
+    /// Logo antes de `start()`. No Windows, o processo já nasce no Job Object
+    /// (`PROC_THREAD_ATTRIBUTE_JOB_LIST`): nenhum neto escapa entre a criação e a atribuição.
+    /// Envolve o modificador do usuário, que roda antes.
+    void prepare() {
+#ifdef Q_OS_WIN
+        pending_job_ = make_job();
+        if (pending_job_ == nullptr) {
             return;
         }
+        process_->setCreateProcessArgumentsModifier(
+            [this, user = process_->createProcessArgumentsModifier()](
+                QProcess::CreateProcessArguments* args) {
+                if (user) {
+                    user(args);
+                }
+                create_in_job(args);
+            });
+#endif
+    }
+
+    /// Logo depois de `start()`: guarda o grupo ou, se o processo não nasceu no job, põe-no lá.
+    void attach() noexcept {
 #ifdef Q_OS_WIN
-        // O processo acabou de ser criado e ainda não teve tempo de iniciar filhos; os que vierem
-        // herdam o job.
-        HANDLE job = CreateJobObjectW(nullptr, nullptr);
+        release_attributes();
+        HANDLE job = std::exchange(pending_job_, nullptr);
+        const auto pid = process_->processId();
+        if (pid <= 0) {
+            if (job != nullptr) {
+                CloseHandle(job);
+            }
+            return;
+        }
+        if (job != nullptr && created_in_job_) {
+            job_ = job;
+            return;
+        }
+        // Caminho de reserva: o processo acabou de ser criado e quase nunca teve tempo de
+        // iniciar filhos; os que vierem herdam o job.
+        if (job == nullptr) {
+            job = make_job();
+        }
         if (job == nullptr) {
             return;
         }
-        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
         HANDLE handle =
             OpenProcess(PROCESS_SET_QUOTA | PROCESS_TERMINATE, FALSE, static_cast<DWORD>(pid));
-        const bool assigned = handle != nullptr
-                              && SetInformationJobObject(job, JobObjectExtendedLimitInformation,
-                                                         &limits, sizeof(limits))
-                                     != 0
-                              && AssignProcessToJobObject(job, handle) != 0;
+        const bool assigned = handle != nullptr && AssignProcessToJobObject(job, handle) != 0;
         if (handle != nullptr) {
             CloseHandle(handle);
         }
@@ -70,7 +111,10 @@ public:
         }
         job_ = job;
 #else
-        group_ = static_cast<pid_t>(pid);
+        const auto pid = process_->processId();
+        if (pid > 0) {
+            group_ = static_cast<pid_t>(pid);
+        }
 #endif
     }
 
@@ -114,9 +158,74 @@ private:
 #endif
     }
 
+#ifdef Q_OS_WIN
+    /// Job com `KILL_ON_JOB_CLOSE`, ou nulo.
+    static HANDLE make_job() noexcept {
+        HANDLE job = CreateJobObjectW(nullptr, nullptr);
+        if (job == nullptr) {
+            return nullptr;
+        }
+        JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        if (SetInformationJobObject(job, JobObjectExtendedLimitInformation, &limits, sizeof(limits))
+            == 0) {
+            CloseHandle(job);
+            return nullptr;
+        }
+        return job;
+    }
+
+    /// Dentro do CreateProcess do Qt: troca o STARTUPINFO por um STARTUPINFOEX com o job. Se o
+    /// usuário já usa a forma estendida, fica o caminho de reserva de `attach()`.
+    void create_in_job(QProcess::CreateProcessArguments* args) noexcept {
+        created_in_job_ = false;
+        if (pending_job_ == nullptr || args->startupInfo == nullptr
+            || (args->flags & EXTENDED_STARTUPINFO_PRESENT) != 0) {
+            return;
+        }
+        SIZE_T size = 0;
+        InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
+        try {
+            attributes_.assign(size, std::byte{0});
+        } catch (...) {
+            return;
+        }
+        auto* list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributes_.data());
+        if (InitializeProcThreadAttributeList(list, 1, 0, &size) == 0) {
+            attributes_.clear();
+            return;
+        }
+        if (UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_JOB_LIST, &pending_job_,
+                                      sizeof(pending_job_), nullptr, nullptr)
+            == 0) {
+            release_attributes();
+            return;
+        }
+        startup_ = STARTUPINFOEXW{};
+        startup_.StartupInfo = *args->startupInfo;
+        startup_.StartupInfo.cb = sizeof(STARTUPINFOEXW);
+        startup_.lpAttributeList = list;
+        args->startupInfo = &startup_.StartupInfo;
+        args->flags |= EXTENDED_STARTUPINFO_PRESENT;
+        created_in_job_ = true;
+    }
+
+    void release_attributes() noexcept {
+        if (!attributes_.empty()) {
+            DeleteProcThreadAttributeList(
+                reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(attributes_.data()));
+            attributes_.clear();
+        }
+    }
+#endif
+
     QProcess* process_;
 #ifdef Q_OS_WIN
     HANDLE job_ = nullptr;
+    HANDLE pending_job_ = nullptr; // criado em prepare(), passa a job_ em attach()
+    bool created_in_job_ = false;
+    std::vector<std::byte> attributes_;
+    STARTUPINFOEXW startup_{};
 #else
     pid_t group_ = 0;
 #endif
@@ -200,6 +309,9 @@ void ProcessTransport::start(transport::TransportEvents& events) {
         return;
     }
     events_ = &events;
+    if (tree_ != nullptr) {
+        tree_->prepare();
+    }
     process_->start(QIODevice::ReadWrite);
     if (tree_ != nullptr) {
         tree_->attach();
@@ -236,6 +348,10 @@ void ProcessTransport::close() noexcept {
         retire(process_, tree_, options_.grace);
     } catch (...) { // NOLINT(bugprone-empty-catch): close() é noexcept
     }
+    // O QProcess segue sozinho e se apaga quando termina; sinais já enfileirados para este
+    // objeto não podem mais tocar nele.
+    process_ = nullptr;
+    tree_ = nullptr;
 }
 
 qint64 ProcessTransport::processId() const noexcept {
@@ -243,6 +359,9 @@ qint64 ProcessTransport::processId() const noexcept {
 }
 
 void ProcessTransport::readStdout() {
+    if (closed_) {
+        return;
+    }
     const QByteArray data = process_->readAllStandardOutput();
     if (events_ != nullptr && !data.isEmpty()) {
         events_->on_bytes(
@@ -251,7 +370,12 @@ void ProcessTransport::readStdout() {
 }
 
 void ProcessTransport::readStderr(bool flush) {
+    if (closed_) {
+        return;
+    }
     stderr_buffer_.append(process_->readAllStandardError());
+    // Um slot de stderrLine pode fechar ou destruir o transporte (e o Peer que o possui).
+    const QPointer<ProcessTransport> self{this};
     qsizetype newline = 0;
     while ((newline = stderr_buffer_.indexOf('\n')) >= 0) {
         QByteArray line = stderr_buffer_.left(newline);
@@ -260,20 +384,29 @@ void ProcessTransport::readStderr(bool flush) {
             line.chop(1);
         }
         emit stderrLine(QString::fromUtf8(line));
+        if (self.isNull() || closed_) {
+            return;
+        }
     }
     if (flush && !stderr_buffer_.isEmpty()) {
-        emit stderrLine(QString::fromUtf8(stderr_buffer_));
-        stderr_buffer_.clear();
+        const QByteArray rest = std::exchange(stderr_buffer_, QByteArray{});
+        emit stderrLine(QString::fromUtf8(rest));
     }
 }
 
 void ProcessTransport::handleFinished(int exit_code, QProcess::ExitStatus status) {
+    if (closed_) {
+        return;
+    }
     const QPointer<ProcessTransport> self{this};
     readStdout();
     if (self.isNull() || closed_) {
         return;
     }
     readStderr(true);
+    if (self.isNull() || closed_) {
+        return;
+    }
     emit processFinished(exit_code, status);
     if (!self.isNull() && events_ != nullptr && !eof_delivered_) {
         eof_delivered_ = true;
@@ -282,7 +415,7 @@ void ProcessTransport::handleFinished(int exit_code, QProcess::ExitStatus status
 }
 
 void ProcessTransport::handleError(QProcess::ProcessError error) {
-    if (events_ == nullptr) {
+    if (closed_ || events_ == nullptr) {
         return;
     }
     if (error == QProcess::FailedToStart) {

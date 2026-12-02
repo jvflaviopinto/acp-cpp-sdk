@@ -10,10 +10,18 @@ namespace acp::qt {
 PermissionRequest::PermissionRequest(schema::RequestPermissionRequest request,
                                      client::PermissionResponder responder, QObject* parent)
     : QObject(parent), request_(std::move(request)), responder_(std::move(responder)) {
+    // O agente ou o cancelamento do turno encerrou o pedido: avisa a interface, responde
+    // `cancelled` se ainda faltava e se apaga, como depois de select() ou cancel().
     responder_.on_cancel([self = QPointer<PermissionRequest>(this)] {
-        if (!self.isNull()) {
-            emit self->cancelled();
+        if (self.isNull()) {
+            return;
         }
+        emit self->cancelled();
+        if (self.isNull()) {
+            return;
+        }
+        self->responder_.cancel();
+        self->deleteLater();
     });
 }
 
@@ -77,6 +85,8 @@ void AgentClient::begin(std::unique_ptr<transport::Transport> transport, ClientC
     close();
     connection_.reset();
     connector_.reset();
+    // Callbacks da conexão anterior ainda na fila não falam pela nova.
+    const std::uint64_t generation = ++generation_;
 
     client::Options options;
     options.executor = make_executor(context_);
@@ -99,20 +109,27 @@ void AgentClient::begin(std::unique_ptr<transport::Transport> transport, ClientC
     }
 
     connector_.emplace(std::move(transport), std::move(handlers), std::move(options));
-    connector_->initialize(std::move(config.client_info),
-                           guarded<core::Result<client::Connection>>(
-                               context_, [this](core::Result<client::Connection> result) {
-                                   if (!result) {
-                                       emit failed(QString::fromStdString(result.error().message));
-                                       return;
-                                   }
-                                   connection_.emplace(std::move(*result));
-                                   connection_->on_closed(
-                                       guarded<core::Error>(context_, [this](core::Error reason) {
-                                           emit closed(QString::fromStdString(reason.message));
-                                       }));
-                                   emit initialized();
-                               }));
+    connector_->initialize(
+        std::move(config.client_info),
+        guarded<core::Result<client::Connection>>(
+            context_, [this, generation](core::Result<client::Connection> result) {
+                if (generation != generation_) {
+                    return;
+                }
+                if (!result) {
+                    emit failed(QString::fromStdString(result.error().message));
+                    return;
+                }
+                connection_.emplace(std::move(*result));
+                connection_->on_closed(
+                    guarded<core::Error>(context_, [this, generation](core::Error reason) {
+                        if (generation != generation_) {
+                            return;
+                        }
+                        emit closed(QString::fromStdString(reason.message));
+                    }));
+                emit initialized();
+            }));
 }
 
 bool AgentClient::isInitialized() const noexcept {
