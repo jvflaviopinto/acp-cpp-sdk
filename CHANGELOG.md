@@ -14,6 +14,16 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 - As operações com completion token de `acp::asio` ligam o slot de cancelamento já na iniciação,
   sem perder um cancelamento emitido antes de a operação começar no `strand`, e mantêm trabalho
   pendente no executor do handler até a conclusão. Iniciadas no próprio `strand`, começam na hora.
+- `acp::qt::ProcessTransport`: depois de `close()`, sinais já enfileirados não tocam mais no
+  `QProcess`; um slot de `stderrLine` pode destruir o transporte; no Windows, o agente já nasce no
+  Job Object (`PROC_THREAD_ATTRIBUTE_JOB_LIST`), sem a janela em que um neto escapava.
+- `acp::qt::make_executor` é seguro de qualquer thread enquanto o contexto é destruído na thread
+  dele: o envio e o fim do contexto são serializados por mutex, não por `QPointer`.
+- `acp::qt::CallbackAwaitable` ignora o callback que chega depois de a corrotina ser destruída, em
+  vez de escrever no quadro liberado e retomá-lo.
+- `acp::qt::AgentClient` reiniciado com `start()` não emite `failed()` nem `closed()` da conexão
+  anterior; `PermissionRequest` responde `cancelled`, se faltava, e se apaga depois de
+  `cancelled()`.
 
 ## [0.2.0] - 2026-12-01
 

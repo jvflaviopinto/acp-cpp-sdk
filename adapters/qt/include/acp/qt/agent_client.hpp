@@ -14,13 +14,15 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <cstdint>
 #include <memory>
 #include <optional>
 
 namespace acp::qt {
 
 /// Pedido de permissão exposto à interface como `QObject` (REQ-QT-5). Pertence ao `AgentClient` e
-/// se apaga depois de respondido. Abandonar sem responder equivale a `cancel()`.
+/// se apaga depois de respondido ou de `cancelled()`. Abandonar sem responder equivale a
+/// `cancel()`.
 class PermissionRequest final : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString title READ title CONSTANT)
@@ -45,7 +47,8 @@ public:
     Q_INVOKABLE void cancel();
 
 signals:
-    /// O agente ou o cancelamento do turno encerrou o pedido: feche o diálogo.
+    /// O agente ou o cancelamento do turno encerrou o pedido: feche o diálogo. O pedido responde
+    /// `cancelled`, se ainda faltava, e se apaga com `deleteLater()`.
     void cancelled();
     /// O pedido foi respondido.
     void completed();
@@ -116,6 +119,7 @@ private:
     QObject* context_; // dono do estado da conexão; recebe as tarefas do executor (REQ-QT-2)
     std::optional<client::Connector> connector_;
     std::optional<client::Connection> connection_;
+    std::uint64_t generation_ = 0; // muda a cada start(); callbacks antigos se calam
 };
 
 } // namespace acp::qt

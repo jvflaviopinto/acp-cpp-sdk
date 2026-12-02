@@ -88,6 +88,45 @@ TEST_CASE("qt agent client exposes permission requests as objects", "[qt][proces
     CHECK(stop == schema::StopReason::end_turn);
 }
 
+TEST_CASE("qt cancelled permission request deletes itself", "[qt][process]") {
+    Running r;
+    r.open();
+    QPointer<acp::qt::PermissionRequest> held;
+    int cancelled = 0;
+    QObject::connect(&r.client, &acp::qt::AgentClient::permissionRequested,
+                     [&](acp::qt::PermissionRequest* request) {
+                         held = request;
+                         QObject::connect(request, &acp::qt::PermissionRequest::cancelled,
+                                          [&cancelled] { ++cancelled; });
+                     });
+    std::optional<schema::StopReason> stop;
+    auto turn =
+        r.session->prompt({acp::text("/permission")}, [&](Result<schema::PromptResponse> response) {
+            stop = response ? response->stop_reason : schema::StopReason::cancelled;
+        });
+    REQUIRE(QTest::qWaitFor([&] { return !held.isNull(); }, 10000));
+    turn.cancel(); // o turno conclui a permissão com cancelled e avisa a interface
+    REQUIRE(QTest::qWaitFor([&] { return held.isNull(); }, 10000));
+    CHECK(cancelled == 1);
+    CHECK(QTest::qWaitFor([&] { return stop.has_value(); }, 10000));
+}
+
+TEST_CASE("qt restart ignores callbacks of the previous connection", "[qt][process]") {
+    acp::qt::AgentClient client;
+    QSignalSpy ready{&client, &acp::qt::AgentClient::initialized};
+    QSignalSpy failed{&client, &acp::qt::AgentClient::failed};
+    QSignalSpy closed{&client, &acp::qt::AgentClient::closed};
+    client.start(echo_agent());
+    client.start(echo_agent()); // antes de o primeiro initialize concluir
+    REQUIRE(QTest::qWaitFor([&] { return ready.count() == 1; }, 10000));
+    client.start(echo_agent()); // depois de inicializado
+    REQUIRE(QTest::qWaitFor([&] { return ready.count() == 2; }, 10000));
+    QTest::qWait(300);
+    CHECK(failed.count() == 0);
+    CHECK(closed.count() == 0);
+    CHECK(client.isInitialized());
+}
+
 TEST_CASE("qt close does not block and the process exits", "[qt][process]") {
     auto r = std::make_unique<Running>();
     r->open();

@@ -7,7 +7,9 @@
 #include <QCoreApplication>
 #include <QObject>
 #include <QTest>
+#include <atomic>
 #include <memory>
+#include <thread>
 #include <vector>
 
 TEST_CASE("qt executor runs tasks later and in order", "[qt][executor]") {
@@ -41,4 +43,27 @@ TEST_CASE("guarded callbacks do not run after the context is destroyed", "[qt][e
     context.reset();
     fn(10);
     CHECK(ran == 1);
+}
+
+TEST_CASE("qt executor is safe while the context dies on its thread", "[qt][executor]") {
+    for (int round = 0; round < 20; ++round) {
+        auto* context = new QObject;
+        auto executor = acp::qt::make_executor(context);
+        std::atomic<bool> stop{false};
+        std::atomic<int> posted{0};
+        std::thread producer{[&] {
+            while (!stop.load()) {
+                executor([] {});
+                posted.fetch_add(1);
+            }
+        }};
+        while (posted.load() < 50) {
+            std::this_thread::yield();
+        }
+        delete context; // na thread dona, enquanto a outra thread enfileira
+        stop = true;
+        producer.join();
+        QCoreApplication::processEvents();
+    }
+    SUCCEED();
 }

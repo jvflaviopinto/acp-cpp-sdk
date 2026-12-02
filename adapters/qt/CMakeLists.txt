@@ -38,6 +38,7 @@ if(ACP_BUILD_TESTS)
         tests/executor_test.cpp
         tests/session_model_test.cpp
         tests/process_tree_test.cpp
+        tests/coro_lifetime_test.cpp
     )
     if(ACP_QT_WITH_QCORO)
         target_sources(acp_qt_tests PRIVATE tests/coro_test.cpp)
