@@ -47,6 +47,9 @@ public:
 private:
     struct Queue {
         std::deque<core::Callback<void()>> tasks;
+        // Marcado pelo destrutor: uma tarefa pode destruir o Peer e, com ele, este transporte
+        // enquanto run_blocking ainda está na pilha (REQ-LIFE-6).
+        bool destroyed = false;
     };
 
     void drain();

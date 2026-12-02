@@ -11,6 +11,7 @@
 #include "acp/schema/schema.hpp"
 #include "acp/transport/transport.hpp"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <optional>
@@ -43,6 +44,8 @@ public:
     schema::SessionId id;
     SessionState state;
     core::Callback<void(const schema::SessionUpdate&, const SessionState&)> on_update;
+    /// Muda a cada troca de `on_update`, para route_update saber se o callback se trocou.
+    std::uint64_t on_update_generation = 0;
     std::vector<std::weak_ptr<PermissionCore>> permissions;
 };
 

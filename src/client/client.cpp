@@ -209,7 +209,15 @@ void ClientState::route_update(schema::SessionNotification notification) {
     }
     core->state = client::apply(std::move(core->state), notification.update);
     if (core->on_update) {
-        core->on_update(notification.update, core->state);
+        // O callback pode trocar ou apagar a si mesmo por Session::on_update: roda uma cópia
+        // própria, que só volta ao lugar se não houve troca.
+        auto running = std::move(core->on_update);
+        core->on_update = nullptr;
+        const auto generation = ++core->on_update_generation;
+        running(notification.update, core->state);
+        if (core->on_update_generation == generation) {
+            core->on_update = std::move(running);
+        }
     }
 }
 
@@ -630,6 +638,7 @@ const SessionState& Session::state() const noexcept {
 void Session::on_update(
     core::Callback<void(const schema::SessionUpdate&, const SessionState&)> fn) {
     core_->on_update = std::move(fn);
+    ++core_->on_update_generation;
 }
 
 PromptHandle Session::prompt(std::vector<schema::ContentBlock> content,
@@ -739,7 +748,7 @@ void PromptHandle::cancel() {
     auto permissions = std::move(core->permissions);
     core->permissions.clear();
     for (const auto& weak : permissions) {
-        if (auto permission = weak.lock()) {
+        if (auto permission = weak.lock(); permission && !permission->responder.completed()) {
             permission->respond(schema::RequestPermissionOutcomeCancelled{});
             permission->signal_cancel(true);
         }

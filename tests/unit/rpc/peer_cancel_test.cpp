@@ -3,7 +3,10 @@
 #include "support/peer_fixture.hpp"
 #include <catch2/catch_test_macros.hpp>
 
+#include <algorithm>
 #include <optional>
+#include <stdexcept>
+#include <vector>
 
 using acp::core::ErrorKind;
 using acp::core::Result;
@@ -159,4 +162,25 @@ TEST_CASE("dismiss on an empty responder is a no-op", "[rpc][peer][cancel]") {
     Responder<Text> empty;
     empty.dismiss();
     CHECK_FALSE(empty.id().has_value());
+}
+
+TEST_CASE("throwing on_cancel registered after the cancel is contained", "[rpc][peer][cancel]") {
+    std::vector<acp::rpc::TraceKind> kinds;
+    PeerFixture f{acp::rpc::PeerOptions{
+        .tracer = [&](const acp::rpc::TraceEvent& e) { kinds.push_back(e.kind); }}};
+    std::optional<Responder<Text>> kept;
+    f.peer->on_request(acp::test::echo_method, [&](Text /*params*/, Responder<Text> responder) {
+        kept = std::move(responder);
+    });
+    f.remote->send(R"({"jsonrpc":"2.0","id":1,"method":"test/echo","params":{"text":"x"}})");
+    f.remote->send(R"({"jsonrpc":"2.0","method":"$/cancel_request","params":{"requestId":1}})");
+    f.run();
+    kept->on_cancel([] { throw std::runtime_error("on_cancel"); });
+    REQUIRE_NOTHROW(f.run());
+    CHECK(std::ranges::find(kinds, acp::rpc::TraceKind::callback_exception) != kinds.end());
+    kept->resolve(Text{"done"});
+    f.run();
+    auto out = f.remote->take();
+    REQUIRE(out.size() == 1);
+    CHECK(out[0]["result"]["text"] == "done");
 }

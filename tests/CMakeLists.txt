@@ -51,6 +51,7 @@ acp_add_unit_test(transport
         unit/transport/line_framer_test.cpp
         unit/transport/memory_transport_test.cpp
         unit/transport/scripted_peer_test.cpp
+        unit/transport/stdio_transport_test.cpp
     LIBRARIES acp::rpc acp_test_support
 )
 

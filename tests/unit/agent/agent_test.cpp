@@ -204,3 +204,28 @@ TEST_CASE("calls to the client respect client capabilities", "[agent][connection
     f.run();
     CHECK(f.client->take().back()["method"] == "fs/read_text_file");
 }
+
+TEST_CASE("calls to the client after the agent is gone complete with closed",
+          "[agent][connection]") {
+    AgentFixture f{acp::agent::Handlers{}};
+    f.initialize(json{{"fs", {{"readTextFile", true}}}, {"terminal", true}});
+    auto connection = f.connector->connection();
+    f.connector.reset();
+    f.run();
+    std::optional<acp::core::ErrorKind> read_error;
+    std::optional<acp::core::ErrorKind> permission_error;
+    connection.read_text_file(
+        schema::ReadTextFileRequest{.session_id = schema::SessionId{"s1"}, .path = "/a"},
+        [&](acp::core::Result<schema::ReadTextFileResponse> result) {
+            read_error = result.error().kind;
+        });
+    (void)connection.request_permission(
+        schema::RequestPermissionRequest{},
+        [&](acp::core::Result<schema::RequestPermissionResponse> result) {
+            permission_error = result.error().kind;
+        });
+    CHECK_FALSE(read_error.has_value()); // nunca dentro da chamada (REQ-LIFE-3)
+    f.run();
+    CHECK(read_error == acp::core::ErrorKind::closed);
+    CHECK(permission_error == acp::core::ErrorKind::closed);
+}
