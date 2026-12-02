@@ -23,6 +23,9 @@ class Connection {
 public:
     Connection() = default;
     explicit Connection(std::weak_ptr<detail::AgentState> state) noexcept;
+    /// Igual, com o executor que conclui as chamadas feitas depois de a conexão acabar.
+    Connection(std::weak_ptr<detail::AgentState> state,
+               std::shared_ptr<core::Executor> executor) noexcept;
 
     /// Capabilities anunciadas pelo cliente; vazias antes de `initialize`.
     [[nodiscard]] schema::ClientCapabilities client_capabilities() const;
@@ -67,6 +70,8 @@ public:
 
 private:
     std::weak_ptr<detail::AgentState> state_;
+    // Sobrevive ao estado: conclui com `closed` as chamadas feitas depois do fim (REQ-LIFE-4).
+    std::shared_ptr<core::Executor> executor_;
 };
 
 } // namespace acp::agent

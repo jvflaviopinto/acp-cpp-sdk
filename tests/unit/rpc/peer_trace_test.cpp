@@ -109,3 +109,50 @@ TEST_CASE("fallback handlers receive unregistered methods", "[rpc][peer][raw]") 
     CHECK(out[1]["error"]["code"] == -32601);
     CHECK(notes == std::vector<std::string>{"_x/note"});
 }
+
+TEST_CASE("tracer receives inbound content when enabled", "[rpc][peer][trace]") {
+    std::vector<Seen> seen;
+    PeerFixture f{PeerOptions{.tracer =
+                                  [&](const TraceEvent& e) {
+                                      seen.push_back({e.direction, e.kind, std::string{e.method},
+                                                      std::string{e.content}, e.sequence});
+                                  },
+                              .trace_content = true}};
+    f.peer->on_request(acp::test::echo_method,
+                       [](acp::test::Text p, Responder<acp::test::Text> r) { r.resolve(p); });
+    f.peer->on_notification(acp::test::note_method, [](acp::test::Text /*params*/) {});
+    std::optional<Result<acp::test::Text>> reply;
+    f.peer->call(acp::test::echo_method, acp::test::Text{"out"},
+                 [&](Result<acp::test::Text> r) { reply = std::move(r); });
+    f.remote->send(R"({"jsonrpc":"2.0","id":1,"method":"test/echo","params":{"text":"req-in"}})");
+    f.remote->send(R"({"jsonrpc":"2.0","method":"test/note","params":{"text":"note-in"}})");
+    f.remote->send(R"({"jsonrpc":"2.0","id":1,"result":{"text":"resp-in"}})");
+    f.run();
+    REQUIRE(reply.has_value());
+    const auto inbound = [&](TraceKind kind) -> std::string {
+        for (const auto& s : seen) {
+            if (s.direction == TraceDirection::inbound && s.kind == kind) {
+                return s.content;
+            }
+        }
+        return {};
+    };
+    CHECK(inbound(TraceKind::request).find("req-in") != std::string::npos);
+    CHECK(inbound(TraceKind::notification).find("note-in") != std::string::npos);
+    CHECK(inbound(TraceKind::response).find("resp-in") != std::string::npos);
+}
+
+TEST_CASE("tracer omits inbound content by default", "[rpc][peer][trace]") {
+    std::vector<Seen> seen;
+    PeerFixture f{PeerOptions{.tracer = [&](const TraceEvent& e) {
+        seen.push_back(
+            {e.direction, e.kind, std::string{e.method}, std::string{e.content}, e.sequence});
+    }}};
+    f.peer->on_notification(acp::test::note_method, [](acp::test::Text /*params*/) {});
+    f.remote->send(R"({"jsonrpc":"2.0","method":"test/note","params":{"text":"secret"}})");
+    f.run();
+    REQUIRE_FALSE(seen.empty());
+    for (const auto& s : seen) {
+        CHECK(s.content.empty());
+    }
+}

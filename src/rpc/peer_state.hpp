@@ -90,10 +90,11 @@ private:
     };
 
     void dispatch(const std::string& frame);
-    void handle_request(Envelope& env, const RequestId& request_id, std::size_t bytes);
-    void handle_notification(Envelope& env, std::size_t bytes);
-    void handle_response(Envelope& env, std::size_t bytes);
-    void handle_invalid(Envelope& env, std::size_t bytes);
+    // `frame` é a mensagem crua: tamanho e, com `trace_content`, conteúdo do Tracer.
+    void handle_request(Envelope& env, const RequestId& request_id, std::string_view frame);
+    void handle_notification(Envelope& env, std::string_view frame);
+    void handle_response(Envelope& env, std::string_view frame);
+    void handle_invalid(Envelope& env, std::string_view frame);
     void handle_cancel_request(const Json& params);
     void handle_eof();
 

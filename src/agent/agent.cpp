@@ -389,13 +389,21 @@ bool PromptContext::completed() const noexcept {
 }
 
 Connection PromptContext::connection() const noexcept {
-    return core_ ? Connection{core_->agent} : Connection{};
+    return core_ ? Connection{core_->agent, core_->executor} : Connection{};
 }
 
 // --- Connection -----------------------------------------------------------------------------
 
 Connection::Connection(std::weak_ptr<detail::AgentState> state) noexcept
-    : state_(std::move(state)) {}
+    : state_(std::move(state)) {
+    if (auto locked = state_.lock()) {
+        executor_ = locked->executor;
+    }
+}
+
+Connection::Connection(std::weak_ptr<detail::AgentState> state,
+                       std::shared_ptr<core::Executor> executor) noexcept
+    : state_(std::move(state)), executor_(std::move(executor)) {}
 
 schema::ClientCapabilities Connection::client_capabilities() const {
     auto state = state_.lock();
@@ -426,12 +434,17 @@ core::Result<void> Connection::update(schema::SessionNotification notification) 
 namespace {
 
 // Encaminha uma chamada ao cliente se `allowed`; senão conclui com unsupported sem enviar bytes.
+// Depois do fim da conexão, conclui com `closed` pelo executor guardado no handle (REQ-LIFE-4).
 template <class P, class R>
-rpc::CallHandle call_client(const std::weak_ptr<detail::AgentState>& weak, rpc::Method<P, R> method,
+rpc::CallHandle call_client(const std::weak_ptr<detail::AgentState>& weak,
+                            const detail::SharedExecutor& executor, rpc::Method<P, R> method,
                             const P& params, bool (*allowed)(const schema::ClientCapabilities&),
                             const char* capability, core::Callback<void(core::Result<R>)> done) {
     auto state = weak.lock();
     if (!state) {
+        if (executor) {
+            fail_later(executor, std::move(done), closed_error());
+        }
         return {};
     }
     const auto caps = state->init.client_capabilities.value_or(schema::ClientCapabilities{});
@@ -460,63 +473,63 @@ bool can_elicit(const schema::ClientCapabilities& caps) {
 rpc::CallHandle Connection::request_permission(
     schema::RequestPermissionRequest request,
     core::Callback<void(core::Result<schema::RequestPermissionResponse>)> done) {
-    return call_client(state_, methods::client::session_request_permission, request, nullptr, "",
-                       std::move(done));
+    return call_client(state_, executor_, methods::client::session_request_permission, request,
+                       nullptr, "", std::move(done));
 }
 
 void Connection::read_text_file(
     schema::ReadTextFileRequest request,
     core::Callback<void(core::Result<schema::ReadTextFileResponse>)> done) {
-    call_client(state_, methods::client::fs_read_text_file, request, &can_read, "fs.readTextFile",
-                std::move(done));
+    call_client(state_, executor_, methods::client::fs_read_text_file, request, &can_read,
+                "fs.readTextFile", std::move(done));
 }
 
 void Connection::write_text_file(
     schema::WriteTextFileRequest request,
     core::Callback<void(core::Result<schema::WriteTextFileResponse>)> done) {
-    call_client(state_, methods::client::fs_write_text_file, request, &can_write,
+    call_client(state_, executor_, methods::client::fs_write_text_file, request, &can_write,
                 "fs.writeTextFile", std::move(done));
 }
 
 void Connection::create_terminal(
     schema::CreateTerminalRequest request,
     core::Callback<void(core::Result<schema::CreateTerminalResponse>)> done) {
-    call_client(state_, methods::client::terminal_create, request, &can_terminal, "terminal",
-                std::move(done));
+    call_client(state_, executor_, methods::client::terminal_create, request, &can_terminal,
+                "terminal", std::move(done));
 }
 
 void Connection::terminal_output(
     schema::TerminalOutputRequest request,
     core::Callback<void(core::Result<schema::TerminalOutputResponse>)> done) {
-    call_client(state_, methods::client::terminal_output, request, &can_terminal, "terminal",
-                std::move(done));
+    call_client(state_, executor_, methods::client::terminal_output, request, &can_terminal,
+                "terminal", std::move(done));
 }
 
 void Connection::wait_for_terminal_exit(
     schema::WaitForTerminalExitRequest request,
     core::Callback<void(core::Result<schema::WaitForTerminalExitResponse>)> done) {
-    call_client(state_, methods::client::terminal_wait_for_exit, request, &can_terminal, "terminal",
-                std::move(done));
+    call_client(state_, executor_, methods::client::terminal_wait_for_exit, request, &can_terminal,
+                "terminal", std::move(done));
 }
 
 void Connection::kill_terminal(
     schema::KillTerminalRequest request,
     core::Callback<void(core::Result<schema::KillTerminalResponse>)> done) {
-    call_client(state_, methods::client::terminal_kill, request, &can_terminal, "terminal",
-                std::move(done));
+    call_client(state_, executor_, methods::client::terminal_kill, request, &can_terminal,
+                "terminal", std::move(done));
 }
 
 void Connection::release_terminal(
     schema::ReleaseTerminalRequest request,
     core::Callback<void(core::Result<schema::ReleaseTerminalResponse>)> done) {
-    call_client(state_, methods::client::terminal_release, request, &can_terminal, "terminal",
-                std::move(done));
+    call_client(state_, executor_, methods::client::terminal_release, request, &can_terminal,
+                "terminal", std::move(done));
 }
 
 rpc::CallHandle Connection::create_elicitation(
     schema::CreateElicitationRequest request,
     core::Callback<void(core::Result<schema::CreateElicitationResponse>)> done) {
-    return call_client(state_, methods::client::elicitation_create, request, &can_elicit,
+    return call_client(state_, executor_, methods::client::elicitation_create, request, &can_elicit,
                        "elicitation", std::move(done));
 }
 

@@ -24,6 +24,17 @@ adota o [Versionamento Semântico 2.0.0](https://semver.org/lang/pt-BR/spec/v2.0
 - `acp::qt::AgentClient` reiniciado com `start()` não emite `failed()` nem `closed()` da conexão
   anterior; `PermissionRequest` responde `cancelled`, se faltava, e se apaga depois de
   `cancelled()`.
+- `acp::transport::StdioTransport::run_blocking()` não toca mais no transporte depois que uma
+  tarefa destrói o `Peer` que o possui (REQ-LIFE-6), e uma leitura interrompida por sinal (`EINTR`)
+  é refeita em vez de virar falha de leitura.
+- Com `PeerOptions::trace_content`, os eventos de entrada do `Tracer` (requisição, notificação,
+  resposta e mensagem inválida) trazem a mensagem em `TraceEvent::content`, como os de saída.
+- `on_cancel` registrado depois de o cancelamento chegar não deixa mais uma exceção escapar pelo
+  executor; ela vai ao `Tracer` como `callback_exception`.
+- As chamadas de `acp::agent::Connection` feitas depois de o agente acabar concluem com `closed`
+  pelo executor, em vez de descartar o callback.
+- `acp::client::Session::on_update` pode trocar ou apagar o próprio callback de dentro dele.
+- `acp::client::PromptHandle::cancel()` não dispara `on_cancel` de uma permissão já respondida.
 
 ## [0.2.0] - 2026-12-01
 

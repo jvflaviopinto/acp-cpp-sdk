@@ -359,3 +359,64 @@ TEST_CASE("file handlers receive typed requests", "[client][handlers]") {
     CHECK(replies[0]["result"]["content"] == "contents of /a.txt");
     CHECK(replies[1]["error"]["code"] == -32601); // sem handler: capability não anunciada
 }
+
+TEST_CASE("cancel does not signal a permission that was already answered", "[client][cancel]") {
+    std::optional<acp::client::PermissionResponder> pending;
+    int dialog_closed = 0;
+    acp::client::Handlers handlers;
+    handlers.request_permission = [&](schema::RequestPermissionRequest,
+                                      acp::client::PermissionResponder responder) {
+        responder.on_cancel([&] { ++dialog_closed; });
+        pending.emplace(std::move(responder));
+    };
+    ClientFixture f{std::move(handlers)};
+    f.connect();
+    auto session = f.open_session();
+    auto turn = session.prompt({acp::text("go")}, [](Result<schema::PromptResponse>) {});
+    f.run();
+    (void)f.agent->take();
+    f.agent->send(
+        json{{"jsonrpc", "2.0"},
+             {"id", "perm-1"},
+             {"method", "session/request_permission"},
+             {"params",
+              {{"sessionId", "s1"},
+               {"toolCall", {{"toolCallId", "t1"}}},
+               {"options",
+                json::array({{{"optionId", "ok"}, {"name", "Ok"}, {"kind", "allow_once"}}})}}}}
+            .dump());
+    f.run();
+    REQUIRE(pending.has_value());
+    pending->select(schema::PermissionOptionId{"ok"}); // respondido; o objeto continua vivo
+    f.run();
+    turn.cancel();
+    f.run();
+    auto sent = f.agent->take();
+    REQUIRE(sent.size() == 2);
+    CHECK(sent[0]["result"]["outcome"]["outcome"] == "selected");
+    CHECK(sent[1]["method"] == "session/cancel");
+    CHECK(dialog_closed == 0);
+}
+
+TEST_CASE("on_update may replace itself from inside the callback", "[client][update]") {
+    ClientFixture f;
+    f.connect();
+    auto session = f.open_session();
+    std::vector<std::string> seen;
+    // Captura grande o bastante para viver no heap: destruí-la durante a chamada é visível ao ASan.
+    auto tag = std::make_shared<std::string>("first-handler-with-a-long-enough-name");
+    session.on_update([&session, &seen, tag](const schema::SessionUpdate&,
+                                             const acp::client::SessionState&) {
+        session.on_update([&seen](const schema::SessionUpdate&, const acp::client::SessionState&) {
+            seen.emplace_back("second");
+        });
+        seen.push_back(*tag); // a captura ainda precisa estar viva aqui
+    });
+    tag.reset();
+    f.agent->send(update_line("s1", agent_chunk("a")));
+    f.agent->send(update_line("s1", agent_chunk("b")));
+    f.run();
+    REQUIRE(seen.size() == 2);
+    CHECK(seen[0] == "first-handler-with-a-long-enough-name");
+    CHECK(seen[1] == "second");
+}

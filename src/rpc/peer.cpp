@@ -256,24 +256,24 @@ void PeerState::dispatch(const std::string& frame) {
     switch (env.kind) {
     case Envelope::Kind::request:
         if (env.id.has_value()) {
-            handle_request(env, *env.id, frame.size());
+            handle_request(env, *env.id, frame);
         }
         break;
     case Envelope::Kind::notification:
-        handle_notification(env, frame.size());
+        handle_notification(env, frame);
         break;
     case Envelope::Kind::response:
-        handle_response(env, frame.size());
+        handle_response(env, frame);
         break;
     case Envelope::Kind::invalid:
-        handle_invalid(env, frame.size());
+        handle_invalid(env, frame);
         break;
     }
 }
 
-void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::size_t bytes) {
+void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::string_view frame) {
     const RequestId& id = request_id;
-    trace(TraceDirection::inbound, TraceKind::request, env.method, env.id, bytes, {});
+    trace(TraceDirection::inbound, TraceKind::request, env.method, env.id, frame.size(), {}, frame);
     if (env.params_invalid) {
         Json data = Json::object();
         data["path"] = "";
@@ -339,8 +339,9 @@ void PeerState::handle_request(Envelope& env, const RequestId& request_id, std::
     trace_warnings(context, env.method, env.id);
 }
 
-void PeerState::handle_notification(Envelope& env, std::size_t bytes) {
-    trace(TraceDirection::inbound, TraceKind::notification, env.method, std::nullopt, bytes, {});
+void PeerState::handle_notification(Envelope& env, std::string_view frame) {
+    trace(TraceDirection::inbound, TraceKind::notification, env.method, std::nullopt, frame.size(),
+          {}, frame);
     if (env.method == cancel_request_method) {
         handle_cancel_request(env.params);
         return;
@@ -410,24 +411,25 @@ void PeerState::handle_cancel_request(const Json& params) {
     }
 }
 
-void PeerState::handle_response(Envelope& env, std::size_t bytes) {
+void PeerState::handle_response(Envelope& env, std::string_view frame) {
+    const std::size_t bytes = frame.size();
     const auto response_id = env.id ? env.id->integer() : std::nullopt;
     if (env.null_id || !response_id.has_value()) {
         trace(TraceDirection::inbound, TraceKind::unknown_response, {}, env.id, bytes,
-              env.null_id ? "resposta de erro com id nulo" : "id de resposta desconhecido");
+              env.null_id ? "resposta de erro com id nulo" : "id de resposta desconhecido", frame);
         return;
     }
     const auto it = pending_.find(response_id.value());
     if (it == pending_.end()) {
         trace(TraceDirection::inbound, TraceKind::unknown_response, {}, env.id, bytes,
-              "resposta sem chamada pendente");
+              "resposta sem chamada pendente", frame);
         return;
     }
     // A entrada sai da tabela antes de o callback rodar (REQ-LIFE-4).
     Pending entry = std::move(it->second);
     pending_.erase(it);
     trace(TraceDirection::inbound, env.error ? TraceKind::error_response : TraceKind::response,
-          entry.method, env.id, bytes, {});
+          entry.method, env.id, bytes, {}, frame);
     DecodeContext context;
     try {
         if (env.error) {
@@ -453,10 +455,12 @@ void PeerState::handle_response(Envelope& env, std::size_t bytes) {
     trace_warnings(context, entry.method, env.id);
 }
 
-void PeerState::handle_invalid(Envelope& env, std::size_t bytes) {
+void PeerState::handle_invalid(Envelope& env, std::string_view frame) {
+    const std::size_t bytes = frame.size();
     if (env.parse_error) {
         ++stray_lines_;
-        trace(TraceDirection::inbound, TraceKind::stray_line, {}, std::nullopt, bytes, env.reason);
+        trace(TraceDirection::inbound, TraceKind::stray_line, {}, std::nullopt, bytes, env.reason,
+              frame);
         if (options_.stray_line_policy == StrayLinePolicy::reply_parse_error) {
             reply_error(nullptr, error_code::parse_error);
         }
@@ -468,7 +472,8 @@ void PeerState::handle_invalid(Envelope& env, std::size_t bytes) {
         }
         return;
     }
-    trace(TraceDirection::inbound, TraceKind::invalid_message, {}, env.id, bytes, env.reason);
+    trace(TraceDirection::inbound, TraceKind::invalid_message, {}, env.id, bytes, env.reason,
+          frame);
     if (env.response_like) {
         // Resposta malformada para uma chamada pendente conclui a chamada; nunca é respondida.
         if (const auto bad_id = env.id ? env.id->integer() : std::nullopt; bad_id.has_value()) {
@@ -639,7 +644,17 @@ void PeerState::set_on_cancel(const RequestId& id, std::uint64_t generation,
     }
     auto& entry = inflight_.at(id);
     if (entry.cancel_requested) {
-        post(std::move(fn));
+        // Mesma contenção do caminho síncrono: a exceção não sai pelo executor.
+        post([weak = weak_from_this(), id, fn = std::move(fn)]() mutable {
+            try {
+                fn();
+            } catch (...) {
+                if (auto self = weak.lock()) {
+                    self->trace(TraceDirection::inbound, TraceKind::callback_exception,
+                                cancel_request_method, id, 0, "on_cancel lançou exceção");
+                }
+            }
+        });
     } else {
         entry.on_cancel = std::move(fn);
     }

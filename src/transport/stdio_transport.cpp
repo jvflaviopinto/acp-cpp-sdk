@@ -11,6 +11,8 @@
 #include <io.h>
 #else
 #include <unistd.h>
+
+#include <cerrno>
 #endif
 
 namespace acp::transport {
@@ -31,7 +33,13 @@ long long read_some(std::FILE* file, char* buffer, std::size_t size) {
 #if defined(_WIN32)
     return _read(_fileno(file), buffer, static_cast<unsigned>(size));
 #else
-    return ::read(fileno(file), buffer, size);
+    for (;;) {
+        const auto count = ::read(fileno(file), buffer, size);
+        if (count >= 0 || errno != EINTR) {
+            return count;
+        }
+        // Sinal no meio da leitura: não é falha, tenta de novo.
+    }
 #endif
 }
 
@@ -46,6 +54,7 @@ StdioTransport::StdioTransport(std::FILE* in, std::FILE* out) : in_(in), out_(ou
 
 StdioTransport::~StdioTransport() {
     close();
+    queue_->destroyed = true;
 }
 
 void StdioTransport::start(TransportEvents& events) {
@@ -89,10 +98,16 @@ core::Result<void> StdioTransport::run_blocking() {
     if (events_ == nullptr && !closed_) {
         return core::make_error(core::ErrorKind::invalid_state, "run_blocking antes de start");
     }
+    // Depois de cada drain(), `this` pode ter sido destruído por uma tarefa: só a fila local,
+    // compartilhada, diz se ainda é seguro tocar nos membros.
+    const auto queue = queue_;
     std::array<char, 65536> buffer{};
     bool eof = false;
     for (;;) {
         drain();
+        if (queue->destroyed) {
+            return {};
+        }
         if (closed_ || eof) {
             // Depois do EOF, o Peer fecha o transporte numa tarefa; as tarefas restantes rodam.
             drain();
